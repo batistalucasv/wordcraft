@@ -451,3 +451,57 @@ pub fn import_legacy_window(bytes: &[u8], store: &mut craft::window::restore::St
 
 #[cfg(test)]
 mod tests;
+
+/// Returns the user's home directory from `HOME` or `USERPROFILE`, if set and non-empty.
+fn home_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .or_else(|| std::env::var_os("USERPROFILE").filter(|h| !h.is_empty()))
+        .map(std::path::PathBuf::from)
+}
+
+/// Contracts a path inside `home` to `~/...` with `/` separators for cross-OS profile sync (#8189).
+/// Paths outside `home` or already relative to `~/` are returned unchanged.
+pub(crate) fn contract_recent_path_with(path: &str, home: Option<&std::path::Path>) -> String {
+    if let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
+        let parts: Vec<_> = rest.split(['/', '\\']).filter(|s| !s.is_empty()).collect();
+        return if parts.is_empty() { path.to_string() } else { format!("~/{}", parts.join("/")) };
+    }
+    let Some(home) = home else {
+        return path.to_string();
+    };
+    let Ok(rel) = std::path::Path::new(path).strip_prefix(home) else {
+        return path.to_string();
+    };
+    let parts: Vec<_> = rel
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(s) => Some(s.to_string_lossy()),
+            _ => None,
+        })
+        .collect();
+    if parts.is_empty() { path.to_string() } else { format!("~/{}", parts.join("/")) }
+}
+
+/// Expands a `~/...` recent-file path against `home`; other paths are returned unchanged (#8189).
+pub(crate) fn expand_recent_path_with(path: &str, home: Option<&std::path::Path>) -> String {
+    let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) else {
+        return path.to_string();
+    };
+    let Some(home) = home else {
+        return path.to_string();
+    };
+    let mut out = home.to_path_buf();
+    for part in rest.split(['/', '\\']).filter(|s| !s.is_empty()) {
+        out.push(part);
+    }
+    out.to_string_lossy().into_owned()
+}
+
+pub(crate) fn contract_recent_path(path: &str) -> String {
+    contract_recent_path_with(path, home_dir().as_deref())
+}
+
+pub(crate) fn expand_recent_path(path: &str) -> String {
+    expand_recent_path_with(path, home_dir().as_deref())
+}
