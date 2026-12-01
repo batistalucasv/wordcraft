@@ -502,3 +502,141 @@ pub(super) fn issue_at_caret(app: &WordApp) -> Option<Value> {
         "end": found.end_val,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::kittest::Queryable;
+    use wordcraft_doc::{Document, Pos, StoryRef};
+    use wordcraft_engine::{Selection, Session};
+
+    use super::*;
+    use crate::Services;
+
+    fn app_with(text: &str) -> WordApp {
+        WordApp::new(Session::new(Document::from_text(text)), Services::default())
+    }
+
+    fn frame(ui: &mut Ui, app: &mut WordApp) {
+        let ctx = ui.ctx().clone();
+        app.logic(&ctx);
+        app.ui(ui);
+    }
+
+    #[test]
+    fn issue_at_caret_matches_cached_overview_ranges_and_resets_on_document_switch() {
+        let mut app = app_with("The brwn fox.");
+        assert!(issue_at_caret(&app).is_none(), "no cached overview yet");
+
+        let overview = app.execute("review.editorOverview", json!({})).unwrap();
+        app.update_cached_overview(overview);
+
+        // Caret outside "brwn" (bytes 4..8).
+        app.session.sel = Selection::caret(Pos::body(0, 1));
+        assert!(issue_at_caret(&app).is_none());
+
+        // Caret inside "brwn" returns a context-menu-compatible issue payload.
+        app.session.sel = Selection::caret(Pos::body(0, 6));
+        let found = issue_at_caret(&app).expect("issue under caret expected");
+        assert_eq!(found["kind"], "spelling");
+        assert!(found["suggestions"].as_array().is_some_and(|s| !s.is_empty()));
+        assert_eq!(found["start"]["off"], 4);
+        assert_eq!(found["end"]["off"], 8);
+
+        // Switching to a new document clears cached overview hits.
+        app.run("file.new", json!({})).unwrap();
+        assert!(issue_at_caret(&app).is_none());
+    }
+
+    #[test]
+    fn collect_underlines_maps_non_native_categories_and_skips_native_duplicates() {
+        let mut app = app_with("The brwn fox should utilize clarity.");
+        let overview = json!({
+            "issues": [
+                {
+                    "category": "spelling",
+                    "ruleId": "proof.spelling",
+                    "title": "Spelling",
+                    "explanation": "Not in Dictionary",
+                    "suggestions": ["brown"],
+                    "start": {"story": "body", "path": [0], "off": 4},
+                    "end": {"story": "body", "path": [0], "off": 8}
+                },
+                {
+                    "category": "clarity",
+                    "ruleId": "clarity.wordy",
+                    "title": "Simplify phrasing",
+                    "explanation": "Prefer shorter phrasing.",
+                    "suggestions": ["use"],
+                    "start": {"story": "body", "path": [0], "off": 20},
+                    "end": {"story": "body", "path": [0], "off": 27}
+                },
+                {
+                    "category": "style",
+                    "ruleId": "style.tone_shift",
+                    "title": "Tone mismatch",
+                    "explanation": "Keep tone consistent.",
+                    "suggestions": ["simplicity"],
+                    "start": {"story": "body", "path": [0], "off": 28},
+                    "end": {"story": "body", "path": [0], "off": 35}
+                }
+            ]
+        });
+
+        let parsed = parse_overview_issues(&overview);
+        assert_eq!(parsed.len(), 3);
+
+        let layout = app.session.layout();
+        let placed: Vec<PlacedPage> = layout
+            .pages
+            .iter()
+            .enumerate()
+            .map(|(i, p)| PlacedPage::new(i, Rect::from_min_size(Pos2::ZERO, egui::vec2(p.w, p.h)), 1.0, (0.0, p.h)))
+            .collect();
+        let (marks, spans) = collect_underlines(&layout, &placed, &parsed);
+
+        // All 3 issues expose screen hit rects ordered left-to-right on the first line.
+        assert_eq!(spans.len(), 3);
+        assert!(spans.iter().all(|s| s.hit_rect.is_positive()));
+        assert!(spans[0].hit_rect.max.x < spans[1].hit_rect.min.x);
+        assert!(spans[1].hit_rect.max.x < spans[2].hit_rect.min.x);
+
+        // Native `para.issues` already draws the spelling wave, so `marks` contains only Clarity + Tone.
+        assert_eq!(marks.len(), 2);
+        assert!(matches!(marks[0].style, UnderlineKind::Dashed));
+        assert!(matches!(marks[1].style, UnderlineKind::Dotted));
+    }
+
+    #[test]
+    fn inline_suggestion_card_dismiss_and_fix_application_update_canvas_state() {
+        let mut app = app_with("The brwn fox.");
+        let overview = app.execute("review.editorOverview", json!({})).unwrap();
+        let suggestion = overview["issues"][0]["suggestions"][0].as_str().unwrap().to_string();
+        app.update_cached_overview(overview);
+        app.session.sel = Selection::caret(Pos::body(0, 6));
+
+        let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(frame, app);
+        h.run_steps(4);
+
+        let epoch = h.state().session.ime_body_epoch();
+        assert!(matches!(h.state().canvas.editor_active_card, Some((e, 0, _)) if e == epoch), "caret inside issue opens inline card");
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Dismiss")).next().is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label(&suggestion)).next().is_some());
+
+        // Dismissing keeps the card suppressed for the same `(epoch, issue_idx)`.
+        h.get_by_label("Dismiss").click();
+        h.run_steps(3);
+        assert_eq!(h.state().canvas.editor_card_dismissed, Some((epoch, 0)));
+        assert!(h.state().canvas.editor_active_card.is_none());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Dismiss")).next().is_none());
+
+        // Reset dismissal for a second pass and apply the inline fix suggestion.
+        h.state_mut().canvas.editor_card_dismissed = None;
+        h.run_steps(3);
+        assert!(h.state().canvas.editor_active_card.is_some());
+        h.get_by_label(&suggestion).click();
+        h.run_steps(4);
+
+        assert_eq!(h.state().session.doc.plain_text(StoryRef::Body), format!("The {suggestion} fox."));
+        assert!(h.state().canvas.editor_active_card.is_none());
+    }
+}

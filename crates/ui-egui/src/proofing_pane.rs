@@ -1107,4 +1107,189 @@ mod tests {
         a.run("file.new", json!({})).unwrap();
         assert!(a.spelling_review.is_none());
     }
+
+    fn editor_harness(text: &str) -> egui_kittest::Harness<'static, WordApp> {
+        let mut app = app(text);
+        app.run("review.editor", json!({})).unwrap();
+        let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(frame, app);
+        h.run_steps(6);
+        h
+    }
+
+    #[test]
+    fn editor_overview_mode_toggles_with_step_by_step_and_filters_categories() {
+        let style_json = serde_json::to_string(&json!({
+            "version": 1,
+            "name": "House Guide",
+            "rules": [{
+                "id": "use-use",
+                "kind": "preferred_term",
+                "pattern": "utilize",
+                "replacement": "use",
+                "message": "Prefer simple wording."
+            }]
+        }))
+        .unwrap();
+
+        let mut app = app("The the brwn fox can utilize clarity.");
+        app.run("review.importStyleGuide", json!({"json": style_json})).unwrap();
+        app.run("review.editor", json!({})).unwrap();
+        let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(frame, app);
+        h.run_steps(6);
+
+        assert!(form(h.state()).is_overview(), "review.editor opens Overview mode");
+        assert!(form(h.state()).overview.is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Writing Overview")).next().is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Writing Score")).next().is_some());
+
+        // Filter through Spelling, Grammar, Clarity, Style, and All.
+        h.get(egui_kittest::kittest::By::new().label_contains("Spelling (")).click();
+        h.run_steps(2);
+        assert_eq!(form(h.state()).category, IssueCategory::Spelling);
+
+        h.get(egui_kittest::kittest::By::new().label_contains("Grammar (")).click();
+        h.run_steps(2);
+        assert_eq!(form(h.state()).category, IssueCategory::Grammar);
+
+        h.get(egui_kittest::kittest::By::new().label_contains("Style (")).click();
+        h.run_steps(2);
+        assert_eq!(form(h.state()).category, IssueCategory::Style);
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Style: \"utilize\"")).next().is_some());
+
+        h.get(egui_kittest::kittest::By::new().label_contains("Clarity (")).click();
+        h.run_steps(2);
+        assert_eq!(form(h.state()).category, IssueCategory::Clarity);
+        if form(h.state()).overview.as_ref().and_then(|o| o["counts"]["clarity"].as_u64()).unwrap_or(0) == 0 {
+            assert!(h.query_all(egui_kittest::kittest::By::new().label("No issues in this category.")).next().is_some());
+        }
+
+        h.get(egui_kittest::kittest::By::new().label_contains("All (")).click();
+        h.run_steps(2);
+        assert_eq!(form(h.state()).category, IssueCategory::All);
+
+        // Toggle Step-by-Step (F7) and back to Writing Overview.
+        h.get_by_label("Step-by-Step (F7)").click();
+        h.run_steps(3);
+        assert!(!form(h.state()).is_overview());
+        h.get_by_label("Writing Overview").click();
+        h.run_steps(3);
+        assert!(form(h.state()).is_overview());
+    }
+
+    #[test]
+    fn editor_overview_one_click_fix_and_apply_all_update_document_and_findings() {
+        let mut h = editor_harness("The brwn fox.");
+        let suggestion = form(h.state()).overview.as_ref().unwrap()["issues"][0]["suggestions"][0].as_str().unwrap().to_string();
+        h.get_by_label(&suggestion).click();
+        h.run_steps(4);
+        assert_eq!(h.state().session.doc.plain_text(StoryRef::Body), format!("The {suggestion} fox."));
+        assert_eq!(form(h.state()).overview.as_ref().unwrap()["counts"]["total"].as_u64(), Some(0));
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("No writing issues found.")).next().is_some());
+
+        // Multi-issue Apply All across spelling + style guide rules.
+        let style_json = serde_json::to_string(&json!({
+            "version": 1,
+            "name": "Fix Guide",
+            "rules": [{
+                "id": "use-use",
+                "kind": "preferred_term",
+                "pattern": "utilize",
+                "replacement": "use",
+                "message": "Prefer use."
+            }]
+        }))
+        .unwrap();
+        let mut app2 = app("The brwn fox should utilize care.");
+        app2.run("review.importStyleGuide", json!({"json": style_json})).unwrap();
+        app2.run("review.editor", json!({})).unwrap();
+        let mut h2 = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(frame, app2);
+        h2.run_steps(6);
+
+        let initial_total = form(h2.state()).overview.as_ref().unwrap()["counts"]["total"].as_u64().unwrap_or(0);
+        assert!(initial_total >= 2, "expected both spelling and style findings, got {initial_total}");
+        h2.get_by_label("Apply All").click();
+        h2.run_steps(4);
+        let body_after = h2.state().session.doc.plain_text(StoryRef::Body);
+        assert!(!body_after.contains("brwn") && !body_after.contains("utilize"), "Apply All fixed both issues: {body_after:?}");
+        assert_eq!(form(h2.state()).overview.as_ref().unwrap()["counts"]["total"].as_u64(), Some(0));
+    }
+
+    #[test]
+    fn editor_overview_writing_prefs_and_style_guide_badge_update_live() {
+        let mut h = editor_harness("The quick fox.");
+
+        // Toggle Real-Time off via UI button -> subsequent edit shows manual refresh notice instead of auto-refreshing.
+        h.get_by_label("Real-Time").click();
+        h.run_steps(3);
+        assert!(!h.state().session.writing_prefs.realtime);
+        h.state_mut().execute("document.setText", json!({"text": "The brwn fox."})).unwrap();
+        h.run_steps(3);
+        assert!(
+            h.query_all(egui_kittest::kittest::By::new().label("The document changed. Refresh to update findings.")).next().is_some(),
+            "stale notice appears when Real-Time is off"
+        );
+
+        // Update goals and import a Style Guide, then Refresh to verify live badges.
+        h.state_mut().run("review.writingPrefs", json!({"audience": "specialized", "formality": "formal", "preset": "academic"})).unwrap();
+        let style_json = serde_json::to_string(&json!({
+            "version": 1,
+            "name": "Acme Editorial",
+            "rules": [{
+                "id": "no-utilize",
+                "kind": "preferred_term",
+                "pattern": "utilize",
+                "replacement": "use",
+                "message": "Prefer use."
+            }]
+        }))
+        .unwrap();
+        h.state_mut().run("review.importStyleGuide", json!({"json": style_json})).unwrap();
+        h.get_by_label("Refresh").click();
+        h.run_steps(4);
+
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Audience: Specialized")).next().is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Formality: Formal")).next().is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Preset: Academic")).next().is_some());
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Style Guide: Acme Editorial (1)")).next().is_some());
+
+        h.state_mut().run("review.clearStyleGuide", json!({})).unwrap();
+        h.get_by_label("Refresh").click();
+        h.run_steps(3);
+        assert!(h.query_all(egui_kittest::kittest::By::new().label_contains("Style Guide:")).next().is_none());
+    }
+
+    #[test]
+    fn editor_overview_live_translate_selector_and_anti_loop_epoch_guard() {
+        let mut h = editor_harness("");
+
+        for label in ["Off", "EN", "PT-BR", "ES"] {
+            assert!(h.query_all(egui_kittest::kittest::By::new().label(label)).next().is_some(), "missing Live Translate segment {label}");
+        }
+
+        h.get_by_label("PT-BR").click();
+        h.run_steps(3);
+        assert_eq!(h.state().session.writing_prefs.live_translate, "pt-BR");
+        assert!(h.query_all(egui_kittest::kittest::By::new().label("Live Translate: PT-BR")).next().is_some());
+
+        // Completing a sentence with a known phrase triggers one-shot translation and syncs epoch.
+        h.state_mut().execute("document.setText", json!({"text": "Good morning."})).unwrap();
+        h.state_mut().session.sel = Selection::caret(Pos::body(0, "Good morning.".len()));
+        h.run_steps(4);
+        assert_eq!(h.state().session.doc.plain_text(StoryRef::Body), "Bom dia.");
+        let translated_epoch = h.state().session.ime_body_epoch();
+        assert_eq!(form(h.state()).last_translated_epoch, translated_epoch);
+        assert!(form(h.state()).skip_space_after_translate.is_some());
+
+        // Subsequent frames without edits must not re-translate or loop.
+        h.run_steps(6);
+        assert_eq!(h.state().session.doc.plain_text(StoryRef::Body), "Bom dia.");
+        assert_eq!(h.state().session.ime_body_epoch(), translated_epoch);
+
+        // Typing the first space right after translation is suppressed by `skip_space_after_translate`.
+        h.state_mut().run("text.insert", json!({"text": " "})).unwrap();
+        assert!(!caret_ends_sentence(h.state(), form(h.state()).skip_space_after_translate.as_ref()));
+        h.run_steps(4);
+        assert_eq!(h.state().session.doc.plain_text(StoryRef::Body), "Bom dia. ");
+        assert_eq!(form(h.state()).last_translated_epoch, h.state().session.ime_body_epoch());
+    }
 }
