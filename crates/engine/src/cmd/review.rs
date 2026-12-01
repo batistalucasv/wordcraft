@@ -149,8 +149,12 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("review.applyAllEditorFixes", "Apply All Editor Fixes", "Writing › Assistant", grammarcraft::apply_all_editor_fixes)
             .params(r#"{"category"?: "all|spelling|grammar|clarity|style"}"#),
         CommandSpec::new("review.writingPrefs", "Writing Goals & Settings", "Writing › Goals", grammarcraft::writing_prefs)
-            .params(r#"{"audience"?: "general|specialized|technical_executive", "formality"?: "informal|neutral|formal", "preset"?: "default|academic|technical|marketing|concise", "realtime"?: bool}"#)
+            .params(r#"{"audience"?: "general|specialized|technical_executive", "formality"?: "informal|neutral|formal", "preset"?: "default|academic|technical|marketing|concise", "realtime"?: bool, "liveTranslate"?: "off|en|pt-BR|es"}"#)
             .pure(),
+        CommandSpec::new("review.translateSelection", "Translate Selection", "Writing › Translate", grammarcraft::translate_selection)
+            .params(r#"{"target"?: "en|pt-BR|es"}"#),
+        CommandSpec::new("review.translateLive", "Live Translate", "Writing › Translate", grammarcraft::translate_live)
+            .params(r#"{"target"?: "en|pt-BR|es", "apply"?: bool}"#),
     ]
 }
 

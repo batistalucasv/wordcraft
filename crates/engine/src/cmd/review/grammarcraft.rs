@@ -19,11 +19,12 @@ pub struct WritingPrefs {
     pub formality: String,
     pub preset: String,
     pub realtime: bool,
+    pub live_translate: String,
 }
 
 impl Default for WritingPrefs {
     fn default() -> Self {
-        Self { audience: "general".into(), formality: "neutral".into(), preset: "default".into(), realtime: true }
+        Self { audience: "general".into(), formality: "neutral".into(), preset: "default".into(), realtime: true, live_translate: "off".into() }
     }
 }
 
@@ -34,6 +35,7 @@ impl WritingPrefs {
             "formality": self.formality,
             "preset": self.preset,
             "realtime": self.realtime,
+            "liveTranslate": self.live_translate,
         })
     }
 
@@ -83,6 +85,31 @@ fn validate_opt_bool(v: &Value, key: &str) -> Result<Option<bool>, CmdError> {
         return Ok(None);
     }
     raw.as_bool().map(Some).ok_or_else(|| CmdError::Params(format!("`{key}` must be a boolean")))
+}
+
+fn normalize_live_translate_tag(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "off" => Some("off"),
+        "en" => Some("en"),
+        "pt-br" => Some("pt-BR"),
+        "es" => Some("es"),
+        _ => None,
+    }
+}
+
+fn validate_opt_live_translate(v: &Value, key: &str) -> Result<Option<String>, CmdError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let Some(val) = raw.as_str() else {
+        return Err(CmdError::Params(format!("`{key}` must be a string")));
+    };
+    normalize_live_translate_tag(val)
+        .map(|s| Some(s.to_string()))
+        .ok_or_else(|| CmdError::Params(format!("invalid `{key}` {val:?}: expected off, en, pt-BR, or es")))
 }
 
 struct ParaSlice {
@@ -136,6 +163,7 @@ pub(super) fn writing_prefs(s: &mut Session, v: &Value) -> CmdResult {
     let formality = validate_opt_enum(v, "formality", &["informal", "neutral", "formal"])?;
     let preset = validate_opt_enum(v, "preset", &["default", "academic", "technical", "marketing", "concise"])?;
     let realtime = validate_opt_bool(v, "realtime")?;
+    let live_translate = validate_opt_live_translate(v, "liveTranslate")?;
 
     if let Some(p_name) = preset {
         let (def_aud, def_form) = preset_defaults(&p_name);
@@ -155,6 +183,9 @@ pub(super) fn writing_prefs(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(rt) = realtime {
         s.writing_prefs.realtime = rt;
+    }
+    if let Some(lt) = live_translate {
+        s.writing_prefs.live_translate = lt;
     }
     Ok(s.writing_prefs.to_json())
 }
@@ -480,24 +511,18 @@ fn truncate_utf8(text: &str, max_bytes: usize) -> &str {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn run_grammarcraft_cli(_text: &str, _lang_tag: &str, _audience: &str, _formality: &str) -> Option<Value> {
+fn run_cli_json(_args: &[&str], _text: &str) -> Option<Value> {
     None
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_grammarcraft_cli(text: &str, lang_tag: &str, audience: &str, formality: &str) -> Option<Value> {
+fn run_cli_json(args: &[&str], text: &str) -> Option<Value> {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
 
     let bin = std::env::var_os("GRAMMARCRAFT_BIN").filter(|v| !v.is_empty()).unwrap_or_else(|| std::ffi::OsString::from("grammarcraft-cli"));
 
-    let mut child = Command::new(&bin)
-        .args(["quick-review", "--stdin", "--lang", lang_tag, "--audience", audience, "--formality", formality, "--format", "json"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+    let mut child = Command::new(&bin).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
 
     let payload = truncate_utf8(text, MAX_CLI_INPUT_BYTES).as_bytes().to_vec();
     let writer = child.stdin.take().map(|mut stdin| {
@@ -542,6 +567,10 @@ fn run_grammarcraft_cli(text: &str, lang_tag: &str, audience: &str, formality: &
     }
     let bytes = reader.and_then(|handle| handle.join().ok())?;
     serde_json::from_slice::<Value>(&bytes).ok()
+}
+
+fn run_grammarcraft_cli(text: &str, lang_tag: &str, audience: &str, formality: &str) -> Option<Value> {
+    run_cli_json(&["quick-review", "--stdin", "--lang", lang_tag, "--audience", audience, "--formality", formality, "--format", "json"], text)
 }
 
 fn build_cli_overview(s: &Session, body: &CollectedBody, cli_json: &Value) -> Option<Value> {
@@ -795,4 +824,247 @@ fn detect_simple_tone(text: &str) -> String {
     hits.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
     let top: Vec<&str> = hits.into_iter().take(2).map(|(t, _)| t).collect();
     if top.is_empty() { "neutral".into() } else { top.join(", ") }
+}
+
+struct PhraseEntry {
+    pt: &'static str,
+    en: &'static str,
+    es: &'static str,
+}
+
+const PHRASEBOOK: &[PhraseEntry] = &[
+    PhraseEntry { pt: "olá, bom dia", en: "hello, good morning", es: "hola, buenos días" },
+    PhraseEntry { pt: "olá, boa tarde", en: "hello, good afternoon", es: "hola, buenas tardes" },
+    PhraseEntry { pt: "olá, boa noite", en: "hello, good evening", es: "hola, buenas noches" },
+    PhraseEntry { pt: "bom dia", en: "good morning", es: "buenos días" },
+    PhraseEntry { pt: "boa tarde", en: "good afternoon", es: "buenas tardes" },
+    PhraseEntry { pt: "boa noite", en: "good evening", es: "buenas noches" },
+    PhraseEntry { pt: "muito obrigado", en: "thank you very much", es: "muchas gracias" },
+    PhraseEntry { pt: "muito obrigada", en: "thank you very much", es: "muchas gracias" },
+    PhraseEntry { pt: "obrigado", en: "thank you", es: "gracias" },
+    PhraseEntry { pt: "obrigada", en: "thank you", es: "gracias" },
+    PhraseEntry { pt: "por favor", en: "please", es: "por favor" },
+    PhraseEntry { pt: "bom trabalho", en: "good job", es: "buen trabajo" },
+    PhraseEntry { pt: "tudo bem", en: "how are you", es: "cómo estás" },
+    PhraseEntry { pt: "de nada", en: "you're welcome", es: "de nada" },
+    PhraseEntry { pt: "com licença", en: "excuse me", es: "con permiso" },
+    PhraseEntry { pt: "até logo", en: "see you soon", es: "hasta luego" },
+    PhraseEntry { pt: "olá", en: "hello", es: "hola" },
+    PhraseEntry { pt: "tchau", en: "goodbye", es: "adiós" },
+];
+
+fn resolve_translate_target(s: &Session, v: &Value, allow_off: bool) -> Result<Option<&'static str>, CmdError> {
+    let tag = match validate_opt_live_translate(v, "target")? {
+        Some(explicit) => explicit,
+        None => s.writing_prefs.live_translate.clone(),
+    };
+    if tag == "off" {
+        if allow_off {
+            return Ok(None);
+        }
+        return Err(CmdError::Params("live translation target is \"off\"; pass `target` or set `liveTranslate`".into()));
+    }
+    Ok(normalize_live_translate_tag(&tag))
+}
+
+pub(super) fn translate_selection(s: &mut Session, v: &Value) -> CmdResult {
+    let Some(target) = resolve_translate_target(s, v, false)? else {
+        return Err(CmdError::Params("translation target is required".into()));
+    };
+    if s.sel.is_collapsed() {
+        return Err(CmdError::Params("select text to translate".into()));
+    }
+    let selected = s.selected_text();
+    let core = selected.trim();
+    if core.is_empty() {
+        return Err(CmdError::Params("selected text is empty".into()));
+    }
+
+    let Some((translated_core, provider)) = translate_text_with_fallback(core, target) else {
+        return Ok(json!({
+            "translated": false,
+            "sourceText": core,
+            "translatedText": core,
+            "target": target,
+            "provider": "none",
+        }));
+    };
+
+    let lead_ws = selected.len().saturating_sub(selected.trim_start().len());
+    let trail_ws = selected.len().saturating_sub(selected.trim_end().len());
+    let prefix = selected.get(..lead_ws).unwrap_or("");
+    let suffix = selected.get(selected.len().saturating_sub(trail_ws)..).unwrap_or("");
+    let replacement = format!("{prefix}{translated_core}{suffix}");
+
+    crate::cmd::type_text(s, &replacement)?;
+    Ok(json!({
+        "translated": true,
+        "sourceText": core,
+        "translatedText": translated_core,
+        "target": target,
+        "provider": provider,
+    }))
+}
+
+pub(super) fn translate_live(s: &mut Session, v: &Value) -> CmdResult {
+    let apply = validate_opt_bool(v, "apply")?.unwrap_or(true);
+    let Some(target) = resolve_translate_target(s, v, true)? else {
+        return Ok(json!({ "translated": false }));
+    };
+    if !s.sel.is_collapsed() {
+        return Ok(json!({ "translated": false }));
+    }
+
+    let caret = s.sel.focus.clone();
+    let Some((start_off, end_off, trailing_spaces, source_text)) = completed_sentence_before_caret(s, &caret) else {
+        return Ok(json!({ "translated": false }));
+    };
+
+    let Some((translated_text, provider)) = translate_text_with_fallback(&source_text, target) else {
+        return Ok(json!({
+            "translated": false,
+            "sourceText": source_text,
+            "translatedText": source_text,
+            "target": target,
+            "provider": "none",
+        }));
+    };
+
+    if translated_text == source_text {
+        return Ok(json!({
+            "translated": false,
+            "sourceText": source_text,
+            "translatedText": translated_text,
+            "target": target,
+            "provider": provider,
+        }));
+    }
+
+    if apply {
+        let start = Pos { story: caret.story, path: caret.path.clone(), off: start_off };
+        let end = Pos { story: caret.story, path: caret.path.clone(), off: end_off };
+        validate_pos_range(s, &start, &end)?;
+        s.sel = Selection { anchor: start, focus: end };
+        crate::cmd::type_text(s, &translated_text)?;
+        if trailing_spaces > 0
+            && let Some(p) = s.doc.para_at(&s.sel.focus)
+        {
+            let next_off = p.clamp(s.sel.focus.off.saturating_add(trailing_spaces));
+            s.sel = Selection::caret(Pos { story: caret.story, path: caret.path, off: next_off });
+        }
+    }
+
+    Ok(json!({
+        "translated": true,
+        "sourceText": source_text,
+        "translatedText": translated_text,
+        "target": target,
+        "provider": provider,
+    }))
+}
+
+fn completed_sentence_before_caret(s: &Session, caret: &Pos) -> Option<(usize, usize, usize, String)> {
+    let p = s.doc.para_at(caret)?;
+    let before = p.text.get(..caret.off)?;
+    let trimmed = before.trim_end_matches(' ');
+    let trailing_spaces = before.len().saturating_sub(trimmed.len());
+    if trailing_spaces > 1 || !trimmed.ends_with(['.', '!', '?']) {
+        return None;
+    }
+
+    let end_off = trimmed.len();
+    let mut body_prefix = end_off;
+    while let Some(ch) = trimmed.get(..body_prefix).and_then(|sl| sl.chars().next_back()) {
+        if matches!(ch, '.' | '!' | '?') {
+            body_prefix = body_prefix.saturating_sub(ch.len_utf8());
+        } else {
+            break;
+        }
+    }
+    let raw_start = trimmed
+        .get(..body_prefix)
+        .and_then(|sl| sl.char_indices().rev().find(|&(_, ch)| matches!(ch, '\n' | '.' | '!' | '?')).map(|(i, c)| i + c.len_utf8()))
+        .unwrap_or(0);
+    let leading_ws = trimmed.get(raw_start..).map_or(0, |sl| sl.len().saturating_sub(sl.trim_start().len()));
+    let start_off = raw_start.saturating_add(leading_ws);
+    if start_off >= end_off {
+        return None;
+    }
+    let slice = p.text.get(start_off..end_off)?;
+    if slice.contains(wordcraft_doc::para::OBJ) {
+        return None;
+    }
+    Some((start_off, end_off, trailing_spaces, slice.to_string()))
+}
+
+fn translate_text_with_fallback(text: &str, target: &str) -> Option<(String, String)> {
+    if let Some(cli) = run_cli_json(&["translate", "--target", target, "--stdin", "--format", "json"], text)
+        && let Some(out) = cli.get("translated_text").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
+    {
+        let provider = cli.get("provider").and_then(Value::as_str).unwrap_or("grammarcraft-cli").to_string();
+        return Some((out.to_string(), provider));
+    }
+    builtin_phrasebook_translate(text, target).map(|out| (out, "wordcraft-phrasebook".to_string()))
+}
+
+fn builtin_phrasebook_translate(text: &str, target: &str) -> Option<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let target_base = match target {
+        "pt-BR" => "pt",
+        "en" => "en",
+        "es" => "es",
+        _ => return None,
+    };
+    let after_open = trimmed.strip_prefix('¿').or_else(|| trimmed.strip_prefix('¡')).unwrap_or(trimmed);
+    let mut end = after_open.len();
+    while let Some(ch) = after_open.get(..end).and_then(|s| s.chars().next_back()) {
+        if matches!(ch, '.' | '!' | '?') {
+            end = end.saturating_sub(ch.len_utf8());
+        } else {
+            break;
+        }
+    }
+    let core = after_open.get(..end).unwrap_or("").trim();
+    let trailing_punct = after_open.get(end..).unwrap_or("");
+    if core.is_empty() {
+        return None;
+    }
+
+    let lower = core.to_lowercase();
+    let entry = PHRASEBOOK
+        .iter()
+        .find(|e| (target_base != "pt" && e.pt == lower) || (target_base != "en" && e.en == lower) || (target_base != "es" && e.es == lower))?;
+    let raw_target = match target_base {
+        "pt" => entry.pt,
+        "en" => entry.en,
+        "es" => entry.es,
+        _ => return None,
+    };
+    let cased = match_initial_case(core, raw_target);
+    let mut out = String::with_capacity(cased.len() + trailing_punct.len() + 2);
+    if target_base == "es" {
+        if trailing_punct.contains('?') {
+            out.push('¿');
+        } else if trailing_punct.contains('!') {
+            out.push('¡');
+        }
+    }
+    out.push_str(&cased);
+    out.push_str(trailing_punct);
+    Some(out)
+}
+
+fn match_initial_case(original: &str, replacement: &str) -> String {
+    if original.chars().next().is_some_and(char::is_uppercase) {
+        let mut chars = replacement.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().chain(chars).collect(),
+            None => String::new(),
+        }
+    } else {
+        replacement.to_owned()
+    }
 }

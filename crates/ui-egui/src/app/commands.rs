@@ -98,7 +98,7 @@ impl WordApp {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new(self, v.clone()));
         } else if id == "review.editor" && r.is_ok() {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new_editor(self));
-        } else if matches!(id, "review.writingPrefs" | "review.applyAllEditorFixes")
+        } else if matches!(id, "review.writingPrefs" | "review.applyAllEditorFixes" | "review.translateSelection" | "review.translateLive")
             && let Ok(v) = &r
             && self.spelling_review.as_ref().is_some_and(crate::proofing_pane::SpellingForm::is_overview)
             && let Some(mut form) = self.spelling_review.take()
@@ -108,6 +108,7 @@ impl WordApp {
             {
                 form.apply_overview_payload(self, overview.clone());
             } else {
+                form.sync_translated_epoch(self);
                 form.refresh_overview(self);
             }
             self.spelling_review = Some(form);
