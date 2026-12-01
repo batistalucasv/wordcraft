@@ -98,6 +98,19 @@ impl WordApp {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new(self, v.clone()));
         } else if id == "review.editor" && r.is_ok() {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new_editor(self));
+        } else if matches!(id, "review.writingPrefs" | "review.applyAllEditorFixes")
+            && let Ok(v) = &r
+            && self.spelling_review.as_ref().is_some_and(crate::proofing_pane::SpellingForm::is_overview)
+            && let Some(mut form) = self.spelling_review.take()
+        {
+            if id == "review.applyAllEditorFixes"
+                && let Some(overview) = v.get("overview").filter(|o| o.is_object())
+            {
+                form.apply_overview_payload(self, overview.clone());
+            } else {
+                form.refresh_overview(self);
+            }
+            self.spelling_review = Some(form);
         }
         let r = system_clipboard::explain(self, id, r);
         // Check Accessibility shows its findings in the Accessibility pane, kept up to date there.

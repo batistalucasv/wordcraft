@@ -23,6 +23,7 @@ use comments::{
     comment_at_caret, comments_change, delete_comment, edit_comment, list_comments, nav_comment, new_comment, reply, validate_comment_id,
 };
 pub use comments::{comment_list, comment_range_at_caret};
+pub use grammarcraft::WritingPrefs;
 use proofing::{all_issues, issue_at, next_issue, suggestions, thesaurus, word_count};
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -145,6 +146,11 @@ pub fn specs() -> Vec<CommandSpec> {
             .pure(),
         CommandSpec::new("review.applyEditorFix", "Apply Editor Fix", "Review › Proofing", grammarcraft::apply_editor_fix)
             .params(r#"{"start": Pos, "end": Pos, "replacement": string}"#),
+        CommandSpec::new("review.applyAllEditorFixes", "Apply All Editor Fixes", "Writing › Assistant", grammarcraft::apply_all_editor_fixes)
+            .params(r#"{"category"?: "all|spelling|grammar|clarity|style"}"#),
+        CommandSpec::new("review.writingPrefs", "Writing Goals & Settings", "Writing › Goals", grammarcraft::writing_prefs)
+            .params(r#"{"audience"?: "general|specialized|technical_executive", "formality"?: "informal|neutral|formal", "preset"?: "default|academic|technical|marketing|concise", "realtime"?: bool}"#)
+            .pure(),
     ]
 }
 

@@ -85,6 +85,7 @@ const TAB_FILTERS: [fn(&CommandDef) -> bool; TABS.len()] = [
     in_tab::<10>,
     in_tab::<11>,
     in_tab::<12>,
+    in_tab::<13>,
 ];
 
 /// Categories as Word lists them: the ribbon tabs (not the framework's menu and panel ids), the contextual tabs, the
