@@ -47,6 +47,7 @@ mod reading_metrics;
 pub(crate) mod rulers;
 mod source;
 mod story;
+mod writing_overlay;
 
 pub use balloons::{deselect_balloon, select_balloon};
 use context_menu::ContextAsk;
@@ -250,6 +251,14 @@ pub struct CanvasState {
     /// The scroll offset held while a command preview is shown, so the page does not move as
     /// the previewed text reflows.
     pub(crate) preview_scroll: Option<(f64, f64)>,
+    /// Cached `review.editorOverview` payload `(document_id, ime_body_epoch, overview)` for canvas underlines & cards.
+    pub(crate) editor_overview: Option<(u64, u64, serde_json::Value)>,
+    /// Inline suggestion card dismissed by the user for `(ime_body_epoch, issue_index)`.
+    pub(crate) editor_card_dismissed: Option<(u64, usize)>,
+    /// Currently open inline suggestion card `(ime_body_epoch, issue_index, screen_rect)`.
+    pub(crate) editor_active_card: Option<(u64, usize, Rect)>,
+    /// Debounced background refresh deadline `(ime_body_epoch, time_secs)` for canvas underlines.
+    pub(crate) editor_overview_due: Option<(u64, f64)>,
     /// The last previewed table's layout, the copy of the document it was laid out from and the
     /// copy's selection, with what it was laid out for (command, params, document id, revision,
     /// selection, and the document's own layout, which a view change replaces), so a still pointer
@@ -451,6 +460,10 @@ impl Default for CanvasState {
             command_previewed: None,
             list_preview: None,
             preview_scroll: None,
+            editor_overview: None,
+            editor_card_dismissed: None,
+            editor_active_card: None,
+            editor_overview_due: None,
             table_preview_layout: None,
         }
     }
@@ -841,6 +854,7 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
             // Canvas controls take their presses first, then the tool host runs, then the caret shows over them.
             TextMarks::over(body.pages).areas(&areas).show_at(ui, body.rect);
             gridlines::show(app, ui, layout, body);
+            writing_overlay::show_underlines(app, ui, layout, body);
             crate::content_controls::show(app, ui, layout, body);
             strip_click = equation_frame::show(app, ui, layout, body);
             crate::crop::show(app, ui, layout, body);
@@ -895,6 +909,7 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
                 app.canvas.mini_anchor = crate::mini_toolbar::visible_anchor(anchor_rects, body.view.rect, crate::mini_toolbar::starts_rtl(app));
                 // The bar is its own floating layer: shown after the host, it keeps its buttons' presses (S-L410).
                 crate::mini_toolbar::show(app, ui, body);
+                writing_overlay::show_card(app, ui, layout, body);
             }
         });
     let caret = caret_after.or(caret);

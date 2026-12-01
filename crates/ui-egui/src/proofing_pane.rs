@@ -211,12 +211,13 @@ impl SpellingForm {
     }
 
     /// Updates cached overview state from an already computed `review.editorOverview` payload.
-    pub(crate) fn apply_overview_payload(&mut self, app: &WordApp, overview: Value) {
+    pub(crate) fn apply_overview_payload(&mut self, app: &mut WordApp, overview: Value) {
         self.document = app.session.document_id();
         self.epoch = app.session.ime_body_epoch();
         self.last_body_epoch = self.epoch;
         self.pending_refresh_at = None;
         self.selection = app.session.sel.clone();
+        app.update_cached_overview(overview.clone());
         self.overview = Some(overview);
         self.overview_error.clear();
     }
@@ -230,6 +231,7 @@ impl SpellingForm {
         self.selection = app.session.sel.clone();
         match app.execute("review.editorOverview", json!({})) {
             Ok(overview) => {
+                app.update_cached_overview(overview.clone());
                 self.overview = Some(overview);
                 self.overview_error.clear();
             }
@@ -255,6 +257,11 @@ impl SpellingForm {
                 {
                     text.push(s.to_owned());
                 }
+            }
+            if let Some(name) = ov.get("prefs").and_then(|p| p.get("styleGuide")).and_then(|sg| sg.get("name")).and_then(Value::as_str)
+                && !name.is_empty()
+            {
+                text.push(name.to_owned());
             }
             for issue in ov.get("issues").and_then(Value::as_array).into_iter().flatten() {
                 for key in ["title", "explanation", "text", "ruleId", "category", "severity"] {
@@ -780,6 +787,13 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         }
         if live_translate != "off" {
             Badge::new(crate::i18n::fmt(tl!("Live Translate: {lang}"), &[("lang", live_translate_label(&live_translate))]))
+                .variant(Variant::look(Emphasis::Soft, Tone::Accent))
+                .show(ui);
+        }
+        if let Some(sg) = prefs_val.and_then(|p| p.get("styleGuide")).filter(|v| v.is_object()) {
+            let sg_name = sg.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(tl!("Custom"));
+            let sg_count = sg.get("ruleCount").and_then(Value::as_u64).unwrap_or(0);
+            Badge::new(crate::i18n::fmt(tl!("Style Guide: {name} ({count})"), &[("name", sg_name), ("count", &sg_count.to_string())]))
                 .variant(Variant::look(Emphasis::Soft, Tone::Accent))
                 .show(ui);
         }

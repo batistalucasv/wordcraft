@@ -23,7 +23,7 @@ use comments::{
     comment_at_caret, comments_change, delete_comment, edit_comment, list_comments, nav_comment, new_comment, reply, validate_comment_id,
 };
 pub use comments::{comment_list, comment_range_at_caret};
-pub use grammarcraft::WritingPrefs;
+pub use grammarcraft::{StyleGuideData, StyleGuideRule, WritingPrefs};
 use proofing::{all_issues, issue_at, next_issue, suggestions, thesaurus, word_count};
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -155,6 +155,15 @@ pub fn specs() -> Vec<CommandSpec> {
             .params(r#"{"target"?: "en|pt-BR|es"}"#),
         CommandSpec::new("review.translateLive", "Live Translate", "Writing › Translate", grammarcraft::translate_live)
             .params(r#"{"target"?: "en|pt-BR|es", "apply"?: bool}"#),
+        CommandSpec::new("review.exportStyleGuide", "Export Style Guide", "Writing › Style Guide", grammarcraft::export_style_guide)
+            .params(r#"{"path"?: string}"#)
+            .pure(),
+        CommandSpec::new("review.importStyleGuide", "Import Style Guide", "Writing › Style Guide", grammarcraft::import_style_guide)
+            .params(r#"{"json"?: string, "path"?: string}"#)
+            .pure(),
+        CommandSpec::new("review.clearStyleGuide", "Clear Style Guide", "Writing › Style Guide", grammarcraft::clear_style_guide)
+            .params("{}")
+            .pure(),
     ]
 }
 

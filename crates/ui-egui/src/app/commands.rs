@@ -11,6 +11,15 @@ use super::{
 use crate::colors;
 
 impl WordApp {
+    /// Caches `review.editorOverview` findings on [`CanvasState`] for canvas underlines and inline cards.
+    pub(crate) fn update_cached_overview(&mut self, overview: Value) {
+        let doc_id = self.session.document_id();
+        let epoch = self.session.ime_body_epoch();
+        self.canvas.editor_overview = Some((doc_id, epoch, overview));
+        self.canvas.editor_card_dismissed = None;
+        self.canvas.editor_overview_due = None;
+    }
+
     /// `run` for a command a mouse drag on a table sends: the view stays where it is.
     pub(crate) fn run_keep_view(&mut self, id: &str, params: Value) -> Result<Value, String> {
         self.canvas.keep_view = true;
@@ -98,20 +107,38 @@ impl WordApp {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new(self, v.clone()));
         } else if id == "review.editor" && r.is_ok() {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new_editor(self));
-        } else if matches!(id, "review.writingPrefs" | "review.applyAllEditorFixes" | "review.translateSelection" | "review.translateLive")
-            && let Ok(v) = &r
-            && self.spelling_review.as_ref().is_some_and(crate::proofing_pane::SpellingForm::is_overview)
-            && let Some(mut form) = self.spelling_review.take()
+        } else if matches!(
+            id,
+            "review.writingPrefs"
+                | "review.applyAllEditorFixes"
+                | "review.applyEditorFix"
+                | "review.translateSelection"
+                | "review.translateLive"
+                | "review.importStyleGuide"
+                | "review.clearStyleGuide"
+        ) && let Ok(v) = &r
         {
-            if id == "review.applyAllEditorFixes"
+            if self.spelling_review.as_ref().is_some_and(crate::proofing_pane::SpellingForm::is_overview)
+                && let Some(mut form) = self.spelling_review.take()
+            {
+                if id == "review.applyAllEditorFixes"
+                    && let Some(overview) = v.get("overview").filter(|o| o.is_object())
+                {
+                    form.apply_overview_payload(self, overview.clone());
+                } else {
+                    form.sync_translated_epoch(self);
+                    form.refresh_overview(self);
+                }
+                self.spelling_review = Some(form);
+            } else if id == "review.applyAllEditorFixes"
                 && let Some(overview) = v.get("overview").filter(|o| o.is_object())
             {
-                form.apply_overview_payload(self, overview.clone());
-            } else {
-                form.sync_translated_epoch(self);
-                form.refresh_overview(self);
+                self.update_cached_overview(overview.clone());
+            } else if (self.canvas.editor_overview.is_some() || matches!(id, "review.importStyleGuide" | "review.clearStyleGuide"))
+                && let Ok(overview) = self.execute("review.editorOverview", json!({}))
+            {
+                self.update_cached_overview(overview);
             }
-            self.spelling_review = Some(form);
         }
         let r = system_clipboard::explain(self, id, r);
         // Check Accessibility shows its findings in the Accessibility pane, kept up to date there.
@@ -664,6 +691,14 @@ impl WordApp {
                     self.ui.keytips_enabled = enabled;
                 }
                 json!({"enabled": self.ui.keytips_enabled})
+            }
+            "ui.importStyleGuide" => {
+                self.import_style_guide_dialog();
+                json!({"pending": "styleGuideImport"})
+            }
+            "ui.exportStyleGuide" => {
+                self.export_style_guide_dialog();
+                json!({"pending": "styleGuideExport"})
             }
             "ui.dark" => {
                 // A manual Light/Dark switch (toggles what is shown when no value is given).
