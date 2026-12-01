@@ -80,14 +80,16 @@ languages, screen-reader access, ecosystem decisions (VBA, add-ins, cloud), an i
 ### Writing Assistant & GrammarCraft integration
 
 - **Landed on fork `main` (`f3f91f838`, PR #204):** `review.editorOverview`, `review.applyEditorFix`, and the `Home › Editor` Writing Overview pane (`Pane::Proofing`) backed by `grammarcraft-cli` with `wordcraft_proof` fallback.
-- **Dedicated Ribbon Tab (mirroring `Citations` in `crates/engine/src/ribbon.rs` `TABS`):** top-level tab alongside `Citations` hosting Writing Overview, Step-by-Step (`F7`), Apply All Safe Fixes, Real-Time toggle, Writing Goals (`Audience`/`Formality`/`Context`/`Purpose`), Style Guide Presets & JSON I/O, Tone/Clarity filters, and Personal Dictionary.
-- **Real-Time Correction & Live Tuning:** debounced live re-analysis as the user types (`ime_body_epoch`), real-time score/underline/issue updates when goals or presets change, bulk `Apply All` fixes with single-step undo, and inline canvas suggestion cards.
-- **Future Live Translation (`translate.live`):** `Off | EN | PT-BR | ES` selector in the dedicated ribbon tab and Writing Assistant pane for sentence-completion and selection translation with atomic undo and rich formatting preservation.
+- **Landed on fork `main` (`634b6581a`, PR #206):** Dedicated top-level `Writing` ribbon tab alongside `Citations` (`crates/engine/src/ribbon.rs` `TABS`), `WritingPrefs`, `review.writingPrefs`, `review.applyAllEditorFixes`, and `0.35s` debounced real-time overview updates.
+- **Landed on fork `main` (`d232e24a2`, PR #207):** In-app `Live Translate` (`Off | EN | PT-BR | ES`) in the `Writing` tab and `Overview` pane (`review.translateSelection`, `review.translateLive`, sentence-completion auto-translate with anti-loop guard and atomic undo).
+- **Landed on fork `main` (`110b3c5b9`, PR #208):** Per-category canvas underlines (`Clarity`, `Style`, `Tone`, extra `Grammar`/`Spelling`), floating inline suggestion cards (`Popover` + 1-click `review.applyEditorFix`), context-menu fallback, and `Style Guide` presets + JSON import/export & evaluation (`review.importStyleGuide`, `review.exportStyleGuide`, `review.clearStyleGuide`).
+- **Remaining upstream step:** merge `storytold/craft-libs#3975` and repin `craft-proof` on `storytold/wordcraft`.
 
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-11-30 | minor | Writing Assistant & GrammarCraft integration (#206–#208): landed dedicated `Writing` ribbon tab + `WritingPrefs` / `review.applyAllEditorFixes` (`634b6581a`, PR #206), in-app `Live Translate` (`d232e24a2`, PR #207), and canvas category underlines, inline suggestion cards, and `Style Guide` JSON import/export & evaluation (`110b3c5b9`, PR #208). |
 | 2026-11-30 | minor | Writing Assistant & GrammarCraft integration: recorded landed `review.editorOverview` / `review.applyEditorFix` / `Home › Editor` Writing Overview pane (`f3f91f838`, PR #204) and planned dedicated ribbon tab, real-time correction/live tuning, and future `translate.live` milestones. |
 | 2026-11-28 | minor | Current focus: beta distance re-measured after the craft-ui port, ~175–275 h (was ~150–230 h): the #7671 work (~25–45 h) added to the beta gaps; ready for real work ~63% (was ~60%) |
 | 2026-11-28 | minor | Current focus rewritten: craft-ui port (#7101) landed, epic #7671 first, then one craft-libs repin, then the beta gaps; open PR count restated (1,535); alpha gate marked not re-verified since the port; M14 releases and M15 locale count updated. Readiness estimates unchanged. |
