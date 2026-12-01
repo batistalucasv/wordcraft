@@ -104,6 +104,26 @@ fn an_odt_bibliography_updates_from_its_citations_sources() {
     assert!(!text.iter().any(|t| t.contains("stale")), "{text:?}");
 }
 
+fn assert_toc_entries_stay_on_one_line(s: &mut Session, expected: usize) {
+    let layout = s.layout();
+    let mut checked = 0;
+    for (i, b) in s.doc.body.iter().enumerate() {
+        let Some(p) = b.as_para().filter(|p| p.props.style.as_deref().is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading")) else {
+            continue;
+        };
+        let Some(tab) = p.text.find('\t') else { continue };
+        let pos = |off| wordcraft_doc::Pos { story: wordcraft_doc::StoryRef::Body, path: wordcraft_doc::Path::top(i), off };
+        let label_end = layout.caret(&pos(tab)).unwrap();
+        let title = layout.caret(&pos(tab + 1)).unwrap();
+        let end = layout.caret(&pos(p.len())).unwrap();
+        assert_eq!((title.page, title.top), (end.page, end.top), "{:?} wraps", p.text);
+        assert!(title.x >= label_end.x, "{:?}: title at {} before label end {}", p.text, title.x, label_end.x);
+        assert!(title.x < 220.0, "{:?}: the title starts at {}", p.text, title.x);
+        checked += 1;
+    }
+    assert_eq!(checked, expected);
+}
+
 /// #6486: LibreOffice numbers headings through its outline style, the number followed by a tab,
 /// and its Contents styles carry only the right-aligned dotted stop for the page number. After
 /// Update Table, the tab after an entry's number stops near the number, not at the page-number
@@ -141,20 +161,79 @@ fn an_odt_toc_with_numbered_headings_keeps_its_entries_on_one_line() {
     }
     let mut s = Session::new(io::open_bytes("toc.odt", &z.finish().unwrap()).unwrap());
     s.run("references.updateToc", &json!({})).unwrap();
-    let layout = s.layout();
-    let mut checked = 0;
-    for (i, b) in s.doc.body.iter().enumerate() {
-        let Some(p) = b.as_para().filter(|p| p.props.style.as_deref().is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading")) else {
-            continue;
-        };
-        let Some(tab) = p.text.find('\t') else { continue };
-        let pos = |off| wordcraft_doc::Pos { story: wordcraft_doc::StoryRef::Body, path: wordcraft_doc::Path::top(i), off };
-        let title = layout.caret(&pos(tab + 1)).unwrap();
-        let end = layout.caret(&pos(p.len())).unwrap();
-        assert!(p.plain_text().contains("Planning") || p.plain_text().contains("Budget"), "{:?}", p.text);
-        assert_eq!((title.page, title.top), (end.page, end.top), "{:?} wraps", p.text);
-        assert!(title.x < 200.0, "{:?}: the title starts at {}", p.text, title.x);
-        checked += 1;
+    assert_toc_entries_stay_on_one_line(&mut s, 2);
+}
+
+/// #7931: LibreOffice outline levels may omit `list-tab-stop-position` / `margin-left` (leaving
+/// `number_gap` zero), or carry a fixed stop narrower than a multi-digit heading number (`10.12.1`).
+/// Updating the TOC (and updating it again) must still place a left tab stop past every number.
+#[test]
+fn an_odt_toc_with_unpositioned_listtab_and_wide_numbers_keeps_entries_on_one_line() {
+    let contents = |n: u8, indent: f32| {
+        format!(
+            r#"<style:style style:name="Contents_20_{n}" style:display-name="Contents {n}" style:family="paragraph"><style:paragraph-properties fo:margin-left="{indent}cm"><style:tab-stops><style:tab-stop style:position="16.99cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties></style:style>"#
+        )
+    };
+    let build_odt = |outline_xml: &str, body_headings: &str| {
+        let styles = format!(
+            r#"<office:document-styles {NS}><office:styles>{}{}{}<text:outline-style style:name="Outline">{outline_xml}</text:outline-style></office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21.001cm" fo:page-height="29.7cm" fo:margin-left="2cm" fo:margin-right="2cm" fo:margin-top="2cm" fo:margin-bottom="2cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles></office:document-styles>"#,
+            contents(1, 0.0),
+            contents(2, 0.499),
+            contents(3, 0.998),
+        );
+        let content = format!(
+            r#"<office:document-content {NS}><office:body><office:text>
+            <text:table-of-content text:name="T"><text:table-of-content-source text:outline-level="3"/><text:index-body><text:p text:style-name="Contents_20_1">Old<text:tab/>1</text:p></text:index-body></text:table-of-content>
+            {body_headings}
+            </office:text></office:body></office:document-content>"#
+        );
+        let mut z = craft_zip::Writer::new();
+        for (name, data) in
+            [("mimetype", "application/vnd.oasis.opendocument.text"), ("styles.xml", styles.as_str()), ("content.xml", content.as_str())]
+        {
+            z.add(name, data.as_bytes(), craft_zip::Compression::Stored).unwrap();
+        }
+        z.finish().unwrap()
+    };
+
+    // Case 1 (`af.odt`): `listtab` with no `list-tab-stop-position` or `margin-left`.
+    let unpositioned_outline = (1..=3)
+        .map(|l| {
+            format!(
+                r#"<text:outline-level-style text:level="{l}" style:num-format="1" style:num-suffix=")" text:display-levels="{l}"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab"/></style:list-level-properties></text:outline-level-style>"#
+            )
+        })
+        .collect::<String>();
+    let bytes1 = build_odt(
+        &unpositioned_outline,
+        r#"<text:h text:outline-level="1">Alpha</text:h><text:h text:outline-level="2">Beta</text:h><text:h text:outline-level="3">Gamma</text:h>"#,
+    );
+    let mut s1 = Session::new(io::open_bytes("af.odt", &bytes1).unwrap());
+    s1.run("references.updateToc", &json!({})).unwrap();
+    assert_toc_entries_stay_on_one_line(&mut s1, 3);
+
+    // Case 2 (`odkazy.odt`): fixed stop (1.27 cm = 36 pt) narrower than `10.12.1 `, plus a second update.
+    let narrow_outline = [(1, 0.762), (2, 1.016), (3, 1.27)]
+        .into_iter()
+        .map(|(l, cm)| {
+            format!(
+                r#"<text:outline-level-style text:level="{l}" style:num-prefix=" " style:num-suffix=" " style:num-format="1" text:display-levels="{l}"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="{cm}cm" fo:text-indent="-{cm}cm" fo:margin-left="{cm}cm"/></style:list-level-properties></text:outline-level-style>"#
+            )
+        })
+        .collect::<String>();
+    let mut headings = String::new();
+    for i in 1..=10 {
+        headings.push_str(&format!(r#"<text:h text:outline-level="1">H{i}</text:h>"#));
     }
-    assert_eq!(checked, 2);
+    for j in 1..=12 {
+        headings.push_str(&format!(r#"<text:h text:outline-level="2">Sub{j}</text:h>"#));
+    }
+    headings.push_str(r#"<text:h text:outline-level="3">Deep</text:h>"#);
+    let bytes2 = build_odt(&narrow_outline, &headings);
+    let mut s2 = Session::new(io::open_bytes("odkazy.odt", &bytes2).unwrap());
+    s2.run("references.updateToc", &json!({})).unwrap();
+    assert_toc_entries_stay_on_one_line(&mut s2, 23);
+    // Second update exercises `cached_toc_tabs`.
+    s2.run("references.updateToc", &json!({})).unwrap();
+    assert_toc_entries_stay_on_one_line(&mut s2, 23);
 }

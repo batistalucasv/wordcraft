@@ -576,13 +576,16 @@ fn regenerate_toc(s: &mut Session, leader: Option<TabLeader>, tabs: &[(String, V
     let no_pages = f.has('n').then(|| f.arg('n').and_then(level_range).unwrap_or((1, 9)));
     let sep = f.arg('p').map(str::to_string).unwrap_or_else(|| "\t".into());
     let formats = page_formats(s);
+    let mut number_ends: Vec<Option<f32>> = Vec::new();
     for pass in 0..2 {
         // Pass 1 lays out with the entries in place, so headings below the TOC sit `entries.len()`
         // blocks further down and their pages account for the TOC's own length.
         s.touch();
         let l = s.layout();
         if pass == 1 {
-            // Replace the page numbers now that the entries exist.
+            // Measure each numbered entry's actual label width from Pass 0's layout before
+            // replacing the Pass 0 entries.
+            number_ends = (0..entries.len()).map(|k| measured_number_width(&l, start + 1 + k, &entries[k].text)).collect();
             for _ in 0..entries.len() {
                 s.doc.remove_block(StoryRef::Body, &Path::top(start + 1))?;
             }
@@ -614,18 +617,10 @@ fn regenerate_toc(s: &mut Session, leader: Option<TabLeader>, tabs: &[(String, V
                 para.insert_object(para.len(), field, &props)?;
             }
             para.mark = CharProps::default();
-            if e.text.contains('\t') {
+            if let Some(label) = e.text.split('\t').next().filter(|_| e.text.contains('\t')) {
                 para.props.tabs = tabs.iter().find(|(style, _)| Some(style) == para.props.style.as_ref()).map(|(_, tabs)| tabs.clone());
-                // Without a stop for the number (LibreOffice's Contents styles have only the page
-                // number's right stop), its tab would run to the page number: the entry gets a
-                // left stop as far after its indent as the heading's text is after its number.
-                let style = s.doc.styles.resolve_para(&para.props);
-                let has_stop =
-                    style.tabs.iter().any(|t| t.pos < width - 1.0 && matches!(t.align, TabAlign::Left | TabAlign::Center | TabAlign::Decimal));
-                if let (None, false, Some(gap)) = (&para.props.tabs, has_stop, e.number_gap) {
-                    let pos = style.indent_left.max(0.0) + gap;
-                    para.props.tabs = (pos < width - 1.0).then(|| vec![TabStop { pos, align: TabAlign::Left, leader: TabLeader::None }]);
-                }
+                let measured = number_ends.get(k).copied().flatten();
+                ensure_number_tab_stop(s, &mut para, label, e.number_gap, measured, width);
             }
             if show_page && sep.contains('\t') {
                 let right = TabStop { pos: width - 0.5, align: TabAlign::Right, leader };
@@ -636,6 +631,46 @@ fn regenerate_toc(s: &mut Session, leader: Option<TabLeader>, tabs: &[(String, V
     }
     s.touch();
     Ok(())
+}
+
+/// Rendered width of the heading number prefix (before the first `\t`) in `block`, when it fits
+/// on a single line.
+fn measured_number_width(l: &wordcraft_layout::DocLayout, block: usize, text: &str) -> Option<f32> {
+    let tab = text.find('\t')?;
+    let path = Path::top(block);
+    let start = l.caret(&Pos { story: StoryRef::Body, path: path.clone(), off: 0 })?;
+    let end = l.caret(&Pos { story: StoryRef::Body, path, off: tab })?;
+    (start.page == end.page && (start.top - end.top).abs() < 0.5 && end.x >= start.x).then_some(end.x - start.x)
+}
+
+/// Ensures a numbered TOC entry has a left tab stop past its number prefix and before the
+/// page-number stop (`width`), so the tab after the number never jumps to the right margin.
+fn ensure_number_tab_stop(s: &Session, para: &mut Paragraph, label: &str, number_gap: Option<f32>, measured_w: Option<f32>, width: f32) {
+    let style = s.doc.styles.resolve_para(&para.props);
+    let line_start = (style.indent_left + style.indent_first).max(0.0);
+    let min_x = match measured_w {
+        Some(w) => line_start + w + 4.0,
+        None => {
+            let font_size = s.doc.styles.resolve_char_in(para.props.style.as_deref(), None, &CharProps::default()).size;
+            line_start + label.chars().count() as f32 * font_size * 0.6 + 4.0
+        }
+    };
+    let has_valid_stop = style
+        .tabs
+        .iter()
+        .any(|t| t.pos > min_x - 3.0 && t.pos < width - 1.0 && matches!(t.align, TabAlign::Left | TabAlign::Center | TabAlign::Decimal));
+    if has_valid_stop {
+        return;
+    }
+    let gap_pos = number_gap.map(|g| style.indent_left.max(0.0) + g).unwrap_or(0.0);
+    let snapped = (min_x / 12.0).ceil() * 12.0;
+    let pos = gap_pos.max(snapped);
+    if pos < width - 1.0 {
+        let mut kept = para.props.tabs.take().unwrap_or_default();
+        kept.retain(|t| t.pos > min_x - 3.0 || !matches!(t.align, TabAlign::Left | TabAlign::Center | TabAlign::Decimal));
+        kept.push(TabStop { pos, align: TabAlign::Left, leader: TabLeader::None });
+        para.props.tabs = Some(kept);
+    }
 }
 
 /// The tab stops of a TOC entry: the right-aligned stop for its page number, and, when the
