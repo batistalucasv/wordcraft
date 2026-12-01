@@ -355,3 +355,52 @@ fn right_clicking_a_style_in_styles_pane_opens_its_menu_without_applying_it() {
     h.run_steps(3);
     assert_eq!(style_at_caret(h.state()), "Heading1", "primary click applies the style");
 }
+
+/// #8254: inserting a new comment focuses its text field immediately so typing lands there, hides
+/// Reply/Resolve until saved, and commits on Save.
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn new_comment_focuses_its_field_and_saves_with_save_button() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut app =
+        crate::WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("Alpha paragraph one.")), crate::Services::default());
+    app.run("select.text", serde_json::json!({"text": "Alpha"})).unwrap();
+    let id = app.run("review.newComment", serde_json::json!({})).unwrap()["id"].as_u64().unwrap() as u32;
+    let mut h = pane_harness(app);
+    h.run_steps(3);
+    assert!(h.query_by_label("Save").is_some(), "Save button shows on the new comment box");
+    assert!(h.query_by_label("Reply").is_none(), "Reply stays hidden until the comment is saved");
+    assert!(h.query_by_label("Resolve").is_none(), "Resolve stays hidden until the comment is saved");
+
+    // Typing immediately after New Comment goes into the focused comment box without clicking it.
+    h.event(egui::Event::Text("Review note".into()));
+    h.run_steps(2);
+    let part = h.state().session.doc.comments[&id].part;
+    assert_eq!(h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Part(part)), "", "draft is not saved until Save");
+
+    h.get_by_label("Save").click();
+    h.run_steps(3);
+    assert_eq!(h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Part(part)), "Review note");
+    assert!(h.query_by_label("Reply").is_some(), "Reply appears once the comment is saved");
+    assert!(h.query_by_label("Resolve").is_some(), "Resolve appears once the comment is saved");
+}
+
+/// #8254: cancelling a brand-new empty comment discards the draft and removes the empty comment.
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn cancelling_a_new_empty_comment_removes_it() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut app =
+        crate::WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("Alpha paragraph one.")), crate::Services::default());
+    app.run("select.text", serde_json::json!({"text": "Alpha"})).unwrap();
+    app.run("review.newComment", serde_json::json!({})).unwrap();
+    let mut h = pane_harness(app);
+    h.run_steps(3);
+    h.event(egui::Event::Text("Discarded note".into()));
+    h.run_steps(2);
+    h.get_by_label("Cancel").click();
+    h.run_steps(3);
+    assert!(h.state().session.doc.comments.is_empty(), "cancelling an unsaved new comment deletes it");
+}

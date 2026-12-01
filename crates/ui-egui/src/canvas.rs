@@ -115,6 +115,8 @@ pub struct CanvasState {
     pub(crate) glide: crate::caret_glide::CaretGlide,
     /// The comment selection and drafts, shared by the Comments pane and the balloons.
     pub(crate) comments: craft::review::ui::CommentsPanelState,
+    /// Comment id whose edit field in the Comments pane should receive focus on the next pass (#8254).
+    pub(crate) pending_comment_focus: Option<u32>,
     /// The one context-menu ask waiting for the pass (`ui.contextMenu`).
     pub(crate) context_request: Option<ContextAsk>,
     /// A press on a table's selection area or move handle is held (`table_mouse`).
@@ -393,6 +395,7 @@ impl Default for CanvasState {
             resident_pictures: 0,
             glide: crate::caret_glide::CaretGlide::default(),
             comments: Default::default(),
+            pending_comment_focus: None,
             context_request: None,
             ruler_gesture: None,
             control_popup: None,
