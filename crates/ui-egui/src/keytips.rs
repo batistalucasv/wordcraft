@@ -438,6 +438,8 @@ fn controls(tab: &str) -> Vec<Control> {
             d("Word Count", "wordCount"),
             c("Language", "review.language"),
             c("Add to Dictionary", "review.addToDictionary"),
+            m("Live Translate", "review.writingPrefs"),
+            c("Translate Selection", "review.translateSelection"),
         ],
         "Help" => vec![d("Help", "about"), c("Community Discord", "ui.discord"), d("Commands", "commands")],
         "Table Design" => {

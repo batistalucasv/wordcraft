@@ -18,6 +18,7 @@ use craft::ui::text::TextField;
 use egui::Ui;
 use serde::Serialize;
 use serde_json::{Value, json};
+use wordcraft_doc::Path;
 use wordcraft_engine::Selection;
 
 use crate::WordApp;
@@ -104,6 +105,10 @@ pub struct SpellingForm {
     #[serde(skip)]
     last_body_epoch: u64,
     #[serde(skip)]
+    last_translated_epoch: u64,
+    #[serde(skip)]
+    skip_space_after_translate: Option<(Path, usize)>,
+    #[serde(skip)]
     pending_refresh_at: Option<f64>,
     #[serde(skip)]
     selection: Selection,
@@ -158,6 +163,8 @@ impl SpellingForm {
             document: app.session.document_id(),
             epoch: app.session.ime_body_epoch(),
             last_body_epoch: app.session.ime_body_epoch(),
+            last_translated_epoch: app.session.ime_body_epoch(),
+            skip_space_after_translate: None,
             pending_refresh_at: None,
             selection: app.session.sel.clone(),
             menu_row: None,
@@ -182,6 +189,8 @@ impl SpellingForm {
             document: app.session.document_id(),
             epoch,
             last_body_epoch: epoch,
+            last_translated_epoch: epoch,
+            skip_space_after_translate: None,
             pending_refresh_at: None,
             selection: app.session.sel.clone(),
             menu_row: None,
@@ -193,6 +202,12 @@ impl SpellingForm {
     /// Whether the proofing pane is currently in Writing Overview mode.
     pub(crate) fn is_overview(&self) -> bool {
         self.mode == ProofingMode::Overview
+    }
+
+    /// Records the current body epoch as already processed by live translation (anti-loop).
+    pub(crate) fn sync_translated_epoch(&mut self, app: &WordApp) {
+        self.last_translated_epoch = app.session.ime_body_epoch();
+        self.skip_space_after_translate = None;
     }
 
     /// Updates cached overview state from an already computed `review.editorOverview` payload.
@@ -491,8 +506,42 @@ enum OverviewAsk {
     SwitchToStepByStep,
     ApplyAll,
     SetRealtime(bool),
+    SetLiveTranslate(String),
+    TranslateSelection,
     Jump { start: Value, end: Value },
     ApplyFix { start: Value, end: Value, replacement: String },
+}
+
+const LIVE_TRANSLATE_OPTS: [(&str, &str); 4] = [("off", "Off"), ("en", "EN"), ("pt-BR", "PT-BR"), ("es", "ES")];
+
+fn live_translate_label(raw: &str) -> &'static str {
+    match raw {
+        "en" => tl!("EN"),
+        "pt-BR" => tl!("PT-BR"),
+        "es" => tl!("ES"),
+        _ => tl!("Off"),
+    }
+}
+
+fn caret_ends_sentence(app: &WordApp, skip_space: Option<&(Path, usize)>) -> bool {
+    if !app.session.sel.is_collapsed() {
+        return false;
+    }
+    let pos = &app.session.sel.focus;
+    let Some(para) = app.session.doc.para_at(pos) else {
+        return false;
+    };
+    let Some(before) = para.text.get(..pos.off) else {
+        return false;
+    };
+    if let Some((skip_path, skip_off)) = skip_space
+        && *skip_path == pos.path
+        && pos.off <= skip_off.saturating_add(1)
+    {
+        return false;
+    }
+    let trimmed = before.strip_suffix(' ').unwrap_or(before);
+    trimmed.ends_with(['.', '!', '?'])
 }
 
 fn audience_label(raw: &str) -> &'static str {
@@ -583,16 +632,41 @@ fn count_for(counts: Option<&Value>, key: &str, issues: &[Value], cat: Option<&s
 }
 
 fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
-    let realtime = form
-        .overview
-        .as_ref()
-        .and_then(|o| o.get("prefs"))
-        .and_then(|p| p.get("realtime"))
-        .and_then(Value::as_bool)
-        .unwrap_or(app.session.writing_prefs.realtime);
+    let prefs_val = form.overview.as_ref().and_then(|o| o.get("prefs"));
+    let realtime = prefs_val.and_then(|p| p.get("realtime")).and_then(Value::as_bool).unwrap_or(app.session.writing_prefs.realtime);
+    let live_translate = prefs_val
+        .and_then(|p| p.get("liveTranslate"))
+        .and_then(Value::as_str)
+        .unwrap_or(app.session.writing_prefs.live_translate.as_str())
+        .to_string();
 
     let current_doc = app.session.document_id();
-    let current_epoch = app.session.ime_body_epoch();
+    let mut current_epoch = app.session.ime_body_epoch();
+    if current_doc == form.document && live_translate != "off" && current_epoch != form.last_translated_epoch {
+        let should_translate = caret_ends_sentence(app, form.skip_space_after_translate.as_ref());
+        form.last_translated_epoch = current_epoch;
+        form.skip_space_after_translate = None;
+        if should_translate {
+            match app.run("review.translateLive", json!({"apply": true})) {
+                Ok(res) => {
+                    if res.get("translated").and_then(Value::as_bool) == Some(true) && app.session.sel.is_collapsed() {
+                        let focus = &app.session.sel.focus;
+                        form.skip_space_after_translate = Some((focus.path.clone(), focus.off));
+                    }
+                    form.last_translated_epoch = app.session.ime_body_epoch();
+                    form.refresh_overview(app);
+                    current_epoch = app.session.ime_body_epoch();
+                }
+                Err(e) => {
+                    form.overview_error = e;
+                }
+            }
+        }
+    } else if current_doc != form.document || live_translate == "off" {
+        form.last_translated_epoch = current_epoch;
+        form.skip_space_after_translate = None;
+    }
+
     let now = ui.ctx().input(|i| i.time);
     if current_doc != form.document {
         form.pending_refresh_at = None;
@@ -630,6 +704,11 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
     let audience = prefs_val.and_then(|p| p.get("audience")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.audience.as_str());
     let formality = prefs_val.and_then(|p| p.get("formality")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.formality.as_str());
     let preset = prefs_val.and_then(|p| p.get("preset")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.preset.as_str());
+    let live_translate = prefs_val
+        .and_then(|p| p.get("liveTranslate"))
+        .and_then(Value::as_str)
+        .unwrap_or(app.session.writing_prefs.live_translate.as_str())
+        .to_string();
 
     let filtered_count = form.overview.as_ref().and_then(|o| o.get("issues")).and_then(Value::as_array).map_or(0usize, |items| {
         items
@@ -657,6 +736,33 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         }
     });
 
+    let lt_entries = [
+        Entry::new(0usize, tl!("Off").to_owned()),
+        Entry::new(1usize, tl!("EN").to_owned()),
+        Entry::new(2usize, tl!("PT-BR").to_owned()),
+        Entry::new(3usize, tl!("ES").to_owned()),
+    ];
+    let lt_current = LIVE_TRANSLATE_OPTS.iter().position(|(tag, _)| *tag == live_translate).unwrap_or(0);
+    let mut lt_idx = lt_current;
+    let has_selection = !app.session.sel.is_collapsed();
+    Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
+        Text::new(tl!("Live Translate:")).shade(Shade::Muted).show(ui);
+        Segmented::new(tl!("Live Translate"), Bind::bound(&mut lt_idx), &lt_entries).show(ui);
+        if Button::new(tl!("Translate Selection"))
+            .enabled(live_translate != "off" && has_selection)
+            .id_salt("editor_translate_selection")
+            .show(ui)
+            .clicked()
+        {
+            ask = Some(OverviewAsk::TranslateSelection);
+        }
+    });
+    if lt_idx != lt_current
+        && let Some((tag, _)) = LIVE_TRANSLATE_OPTS.get(lt_idx)
+    {
+        ask = Some(OverviewAsk::SetLiveTranslate((*tag).to_string()));
+    }
+
     Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
         if let Some(lang) = form.overview.as_ref().and_then(|o| o.get("language")).and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Badge::new(lang.to_owned()).variant(Variant::look(Emphasis::Outline, Tone::Neutral)).show(ui);
@@ -670,6 +776,11 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         if preset != "default" {
             Badge::new(crate::i18n::fmt(tl!("Preset: {value}"), &[("value", preset_label(preset))]))
                 .variant(Variant::look(Emphasis::Soft, Tone::Info))
+                .show(ui);
+        }
+        if live_translate != "off" {
+            Badge::new(crate::i18n::fmt(tl!("Live Translate: {lang}"), &[("lang", live_translate_label(&live_translate))]))
+                .variant(Variant::look(Emphasis::Soft, Tone::Accent))
                 .show(ui);
         }
     });
@@ -815,6 +926,20 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         },
         OverviewAsk::SetRealtime(next_rt) => match app.run("review.writingPrefs", json!({"realtime": next_rt})) {
             Ok(_) => form.refresh_overview(app),
+            Err(e) => form.overview_error = e,
+        },
+        OverviewAsk::SetLiveTranslate(target) => match app.run("review.writingPrefs", json!({"liveTranslate": target})) {
+            Ok(_) => {
+                form.sync_translated_epoch(app);
+                form.refresh_overview(app);
+            }
+            Err(e) => form.overview_error = e,
+        },
+        OverviewAsk::TranslateSelection => match app.run("review.translateSelection", json!({})) {
+            Ok(_) => {
+                form.sync_translated_epoch(app);
+                form.refresh_overview(app);
+            }
             Err(e) => form.overview_error = e,
         },
         OverviewAsk::Jump { start, end } => {

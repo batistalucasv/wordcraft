@@ -17,9 +17,11 @@ const FORMALITIES: [(&str, &str); 3] = [("informal", "Informal"), ("neutral", "N
 const PRESETS: [(&str, &str); 5] =
     [("default", "Default"), ("academic", "Academic"), ("technical", "Technical"), ("marketing", "Marketing"), ("concise", "Concise")];
 
+const LIVE_TRANSLATES: [(&str, &str); 4] = [("off", "Off"), ("en", "EN"), ("pt-BR", "PT-BR"), ("es", "ES")];
+
 /// The Writing tab: assistant overview/fixes, writing goals, and proofing metrics.
 pub(super) fn writing(row: &mut RibbonRow<'_>, app: &mut WordApp) {
-    let prefs = &app.session.writing_prefs;
+    let prefs = app.session.writing_prefs.clone();
     let realtime = prefs.realtime;
 
     row.group(RibbonGroup::new("writing.assistant", tl!("Assistant").to_string(), crate::icons::spec("editor")), |ui| {
@@ -98,6 +100,23 @@ pub(super) fn writing(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         Button::command(CommandRef::new("review.addToDictionary"))
             .label(tl!("Add to\nDictionary").to_string())
             .icon(crate::icons::spec("spelling"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+    });
+
+    row.group(RibbonGroup::new("writing.translate", tl!("Translate").to_string(), crate::icons::spec("translate")), |ui| {
+        let live_face = Button::new(tl!("Live Translate").to_string()).icon(crate::icons::spec("translate")).arrangement(Arrangement::Stacked);
+        menu_button(ui, live_face, tl!("Live Translate").to_string(), Some("review.writingPrefs"), |ui, _| {
+            for (value, label) in LIVE_TRANSLATES {
+                MenuItem::command(CommandRef::with_params("review.writingPrefs", json!({"liveTranslate": value})))
+                    .label(tl!(label).to_string())
+                    .radio_mark(prefs.live_translate == value)
+                    .show(ui);
+            }
+        });
+        Button::command(CommandRef::new("review.translateSelection"))
+            .label(tl!("Translate\nSelection").to_string())
+            .icon(crate::icons::spec("translate"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
