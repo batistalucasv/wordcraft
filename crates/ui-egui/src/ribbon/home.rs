@@ -507,7 +507,7 @@ pub(super) fn home(row: &mut RibbonRow<'_>, app: &mut WordApp) {
             .show(ui);
     });
     row.group(ribbon_group("editor", "Editor", "editor", None), |ui| {
-        Button::command(CommandRef::new("review.spelling"))
+        Button::command(CommandRef::new("review.editor"))
             .icon(crate::icons::spec("editor"))
             .label(tl!("Editor").to_string())
             .arrangement(Arrangement::Stacked)

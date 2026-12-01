@@ -6,11 +6,12 @@ use serde_json::{Value, json};
 use wordcraft_doc::para::InlineObject;
 use wordcraft_doc::{Comment, Paragraph, PartKind, Pos, StoryRef, para_block};
 
-use super::{fmt_revisions, now_iso, pos_json, sel_result};
+use super::{fmt_revisions, now_iso, parse_pos, pos_json, sel_result};
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 mod changes;
 mod comments;
+mod grammarcraft;
 mod proofing;
 
 pub(crate) use changes::StyleTarget;
@@ -139,6 +140,11 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .pure(),
         CommandSpec::new("review.thesaurus", "Thesaurus", "Review › Proofing", thesaurus).key("Shift+F7").pure(),
+        CommandSpec::new("review.editorOverview", "Editor Overview", "Review › Proofing", grammarcraft::editor_overview)
+            .params("{}")
+            .pure(),
+        CommandSpec::new("review.applyEditorFix", "Apply Editor Fix", "Review › Proofing", grammarcraft::apply_editor_fix)
+            .params(r#"{"start": Pos, "end": Pos, "replacement": string}"#),
     ]
 }
 

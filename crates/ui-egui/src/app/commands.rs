@@ -92,10 +92,12 @@ impl WordApp {
         }
         // User proofing opens the persistent task pane; scripts keep structured results.
         // Right-click and Shift+F10 retain their compact suggestions menu.
-        if matches!(id, "review.spelling" | "review.editor")
+        if id == "review.spelling"
             && let Ok(v) = &r
         {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new(self, v.clone()));
+        } else if id == "review.editor" && r.is_ok() {
+            self.spelling_review = Some(crate::proofing_pane::SpellingForm::new_editor(self));
         }
         let r = system_clipboard::explain(self, id, r);
         // Check Accessibility shows its findings in the Accessibility pane, kept up to date there.
