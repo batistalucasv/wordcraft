@@ -2,14 +2,18 @@
 
 use craft::behavior::{DisplayOrder, ItemSource};
 use craft::theme::variant::Tone;
+use craft::theme::{Emphasis, Variant};
 use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::{Shade, Text};
+use craft::ui::choice::Segmented;
+use craft::ui::contract::{
+    ActivateOn, Bind, CollectionEvent, Entry, Gap, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
+};
+use craft::ui::display::{Badge, Divider, Progress, Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow};
 use craft::ui::menu::Menu;
 use craft::ui::notices::Notice;
-use craft::ui::style::{Span, TypeRole};
+use craft::ui::style::{Span, SurfaceKind, TypeRole};
 use craft::ui::text::TextField;
 use egui::Ui;
 use serde::Serialize;
@@ -17,6 +21,59 @@ use serde_json::{Value, json};
 use wordcraft_engine::Selection;
 
 use crate::WordApp;
+
+/// Which mode the proofing task pane is currently showing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProofingMode {
+    #[default]
+    StepByStep,
+    Overview,
+}
+
+/// Issue category filter in the Writing Overview mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IssueCategory {
+    #[default]
+    All,
+    Spelling,
+    Grammar,
+    Clarity,
+    Style,
+}
+
+impl IssueCategory {
+    const fn index(self) -> usize {
+        match self {
+            Self::All => 0,
+            Self::Spelling => 1,
+            Self::Grammar => 2,
+            Self::Clarity => 3,
+            Self::Style => 4,
+        }
+    }
+
+    const fn from_index(idx: usize) -> Self {
+        match idx {
+            1 => Self::Spelling,
+            2 => Self::Grammar,
+            3 => Self::Clarity,
+            4 => Self::Style,
+            _ => Self::All,
+        }
+    }
+
+    fn matches(self, category: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Spelling => category.eq_ignore_ascii_case("spelling"),
+            Self::Grammar => category.eq_ignore_ascii_case("grammar"),
+            Self::Clarity => category.eq_ignore_ascii_case("clarity"),
+            Self::Style => category.eq_ignore_ascii_case("style"),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SpellingForm {
@@ -26,6 +83,10 @@ pub struct SpellingForm {
     context_before: String,
     context_after: String,
     manual: bool,
+    mode: ProofingMode,
+    overview: Option<Value>,
+    overview_error: String,
+    category: IssueCategory,
     #[serde(skip)]
     document: u64,
     #[serde(skip)]
@@ -76,10 +137,53 @@ impl SpellingForm {
             context_before: before.into_iter().collect(),
             context_after: after.chars().take(90).collect(),
             manual: false,
+            mode: ProofingMode::StepByStep,
+            overview: None,
+            overview_error: String::new(),
+            category: IssueCategory::All,
             document: app.session.document_id(),
             epoch: app.session.ime_body_epoch(),
             selection: app.session.sel.clone(),
             menu_row: None,
+        }
+    }
+
+    /// Creates the proofing pane in Writing Overview mode (`review.editor`), fetching live metrics
+    /// and categorized issues from `review.editorOverview`.
+    pub fn new_editor(app: &mut WordApp) -> Self {
+        let mut form = Self {
+            issue: Value::Null,
+            replacement: String::new(),
+            message: String::new(),
+            context_before: String::new(),
+            context_after: String::new(),
+            manual: false,
+            mode: ProofingMode::Overview,
+            overview: None,
+            overview_error: String::new(),
+            category: IssueCategory::All,
+            document: app.session.document_id(),
+            epoch: app.session.ime_body_epoch(),
+            selection: app.session.sel.clone(),
+            menu_row: None,
+        };
+        form.refresh_overview(app);
+        form
+    }
+
+    /// Refreshes the Writing Overview payload via `review.editorOverview`.
+    pub fn refresh_overview(&mut self, app: &mut WordApp) {
+        self.document = app.session.document_id();
+        self.epoch = app.session.ime_body_epoch();
+        self.selection = app.session.sel.clone();
+        match app.execute("review.editorOverview", json!({})) {
+            Ok(overview) => {
+                self.overview = Some(overview);
+                self.overview_error.clear();
+            }
+            Err(e) => {
+                self.overview_error = e;
+            }
         }
     }
 
@@ -92,6 +196,27 @@ impl SpellingForm {
         let mut text: Vec<String> =
             self.issue.get("suggestions").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         text.push(format!("{}{}{}", self.context_before, self.issue.get("text").and_then(Value::as_str).unwrap_or(""), self.context_after));
+        if let Some(ov) = &self.overview {
+            for key in ["language", "tone"] {
+                if let Some(s) = ov.get(key).and_then(Value::as_str)
+                    && !s.is_empty()
+                {
+                    text.push(s.to_owned());
+                }
+            }
+            for issue in ov.get("issues").and_then(Value::as_array).into_iter().flatten() {
+                for key in ["title", "explanation", "text", "ruleId", "category", "severity"] {
+                    if let Some(s) = issue.get(key).and_then(Value::as_str)
+                        && !s.is_empty()
+                    {
+                        text.push(s.to_owned());
+                    }
+                }
+                for s in issue.get("suggestions").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+                    text.push(s.to_owned());
+                }
+            }
+        }
         text
     }
 
@@ -149,11 +274,28 @@ const MORE_OPTIONS: u8 = 2;
 pub fn show(app: &mut WordApp, ui: &mut Ui) {
     // The form leaves the app while the body runs, so the body can call `app.run`.
     let Some(mut form) = app.spelling_review.take() else { return };
-    Stack::new().show(ui, |ui, _| body(app, ui, &mut form));
+    match form.mode {
+        ProofingMode::StepByStep => {
+            Stack::new().show(ui, |ui, _| body(app, ui, &mut form));
+        }
+        ProofingMode::Overview => {
+            Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| overview_body(app, ui, &mut form));
+        }
+    }
     app.spelling_review = Some(form);
 }
 
 fn body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
+    let mut switch_to_overview = false;
+    Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| {
+        if Button::new(tl!("Writing Overview")).id_salt("proofing_overview_toggle").show(ui).clicked() {
+            switch_to_overview = true;
+        }
+    });
+    if switch_to_overview {
+        *form = SpellingForm::new_editor(app);
+        return;
+    }
     if form.done() {
         Notice::new(Tone::Good, tl!("The spelling and grammar check is complete.")).show(ui);
         if Button::new(tl!("Check Again")).show(ui).clicked() {
@@ -304,6 +446,240 @@ fn body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         Ask::IgnoreAll => form.act(app, Some("review.ignoreAll")),
         Ask::AddToDictionary => form.act(app, Some("review.addToDictionary")),
         Ask::ChangeTyped => form.act(app, Some("review.applySuggestion")),
+    }
+}
+
+enum OverviewAsk {
+    Refresh,
+    SwitchToStepByStep,
+    Jump { start: Value, end: Value },
+    ApplyFix { start: Value, end: Value, replacement: String },
+}
+
+fn score_variant(score: f64) -> Variant {
+    if score >= 80.0 {
+        Variant::look(Emphasis::Solid, Tone::Good)
+    } else if score >= 50.0 {
+        Variant::look(Emphasis::Solid, Tone::Warn)
+    } else {
+        Variant::DANGER
+    }
+}
+
+fn engine_badge(engine: &str) -> (&'static str, Tone) {
+    if engine == "grammarcraft-cli" { (tl!("GrammarCraft"), Tone::Accent) } else { (tl!("Built-in Proofing"), Tone::Neutral) }
+}
+
+fn category_label(category: &str) -> &'static str {
+    if category.eq_ignore_ascii_case("spelling") {
+        tl!("Spelling")
+    } else if category.eq_ignore_ascii_case("grammar") {
+        tl!("Grammar")
+    } else if category.eq_ignore_ascii_case("clarity") {
+        tl!("Clarity")
+    } else if category.eq_ignore_ascii_case("style") {
+        tl!("Style")
+    } else {
+        tl!("Suggestion")
+    }
+}
+
+fn category_tone(category: &str, severity: &str) -> Tone {
+    if severity.eq_ignore_ascii_case("error") || category.eq_ignore_ascii_case("spelling") {
+        Tone::Bad
+    } else if severity.eq_ignore_ascii_case("warning") || category.eq_ignore_ascii_case("grammar") {
+        Tone::Warn
+    } else if category.eq_ignore_ascii_case("clarity") {
+        Tone::Info
+    } else {
+        Tone::Accent
+    }
+}
+
+fn format_reading_time(minutes: f64) -> String {
+    if minutes <= 0.0 {
+        crate::i18n::fmt(tl!("Reading time: {time}"), &[("time", tl!("0 min"))])
+    } else if minutes < 1.0 {
+        crate::i18n::fmt(tl!("Reading time: {time}"), &[("time", tl!("< 1 min"))])
+    } else {
+        let rounded = if (minutes - minutes.round()).abs() < 0.05 { format!("{:.0}", minutes.round()) } else { format!("{minutes:.1}") };
+        let dur = crate::i18n::fmt(tl!("{minutes} min"), &[("minutes", &rounded)]);
+        crate::i18n::fmt(tl!("Reading time: {time}"), &[("time", &dur)])
+    }
+}
+
+fn count_for(counts: Option<&Value>, key: &str, issues: &[Value], cat: Option<&str>) -> u64 {
+    counts.and_then(|c| c.get(key)).and_then(Value::as_u64).unwrap_or_else(|| match cat {
+        None => issues.len() as u64,
+        Some(cat) => {
+            issues.iter().filter(|issue| issue.get("category").and_then(Value::as_str).is_some_and(|c| c.eq_ignore_ascii_case(cat))).count() as u64
+        }
+    })
+}
+
+fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
+    let mut ask: Option<OverviewAsk> = None;
+
+    Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+        Text::new(tl!("Writing Overview")).role(TypeRole::Heading).show(ui);
+        if let Some(overview) = &form.overview {
+            let engine = overview.get("engine").and_then(Value::as_str).unwrap_or("wordcraft-proof");
+            let (engine_label, engine_tone) = engine_badge(engine);
+            Badge::new(engine_label).variant(Variant::look(Emphasis::Soft, engine_tone)).show(ui);
+        }
+    });
+
+    Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
+        if Button::new(tl!("Refresh")).id_salt("editor_refresh").show(ui).clicked() {
+            ask = Some(OverviewAsk::Refresh);
+        }
+        if Button::new(tl!("Step-by-Step (F7)")).id_salt("editor_step_by_step").show(ui).clicked() {
+            ask = Some(OverviewAsk::SwitchToStepByStep);
+        }
+        if let Some(lang) = form.overview.as_ref().and_then(|o| o.get("language")).and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            Badge::new(lang.to_owned()).variant(Variant::look(Emphasis::Outline, Tone::Neutral)).show(ui);
+        }
+    });
+
+    if !form.overview_error.is_empty() {
+        Notice::new(Tone::Bad, form.overview_error.clone()).show(ui);
+    }
+    if form.document != app.session.document_id() || form.epoch != app.session.ime_body_epoch() {
+        Notice::new(Tone::Info, tl!("The document changed. Refresh to update findings.")).show(ui);
+    }
+
+    if let Some(overview) = form.overview.clone() {
+        let score = overview.get("score").and_then(Value::as_f64).unwrap_or(100.0).clamp(0.0, 100.0);
+        let score_int = score.round() as u32;
+        let score_text = crate::i18n::fmt(tl!("{score} / 100"), &[("score", &score_int.to_string())]);
+        let flesch = overview.get("fleschEase").and_then(Value::as_f64).unwrap_or(0.0);
+        let flesch_str = format!("{flesch:.1}");
+        let flesch_text = crate::i18n::fmt(tl!("Reading ease: {value}"), &[("value", &flesch_str)]);
+        let minutes = overview.get("readingMinutes").and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
+        let time_text = format_reading_time(minutes);
+        let tone_val = overview.get("tone").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("—");
+        let tone_text = crate::i18n::fmt(tl!("Tone: {tone}"), &[("tone", tone_val)]);
+
+        Stack::new().surface(SurfaceKind::Frame).pad(Pad::Regular).gap(Gap::Tight).fill_width().id_salt("editor_summary_card").show(ui, |ui, _| {
+            Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+                Text::new(tl!("Writing Score")).role(TypeRole::BodyStrong).show(ui);
+                Text::new(score_text.clone()).role(TypeRole::BodyStrong).numeric(f64::from(score_int)).show(ui);
+            });
+            Progress::new((score / 100.0) as f32).label(tl!("Writing Score")).variant(score_variant(score)).sizing(Sizing::FillWidth).show(ui);
+            Row::new().wrap(true).gap(Gap::Item).show(ui, |ui, _| {
+                Text::new(flesch_text.clone()).shade(Shade::Muted).show(ui);
+                Text::new(time_text.clone()).shade(Shade::Muted).show(ui);
+                Text::new(tone_text.clone()).shade(Shade::Muted).show(ui);
+            });
+        });
+
+        Divider::horizontal().show(ui);
+
+        let issues = overview.get("issues").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+        let counts = overview.get("counts");
+        let total = count_for(counts, "total", issues, None);
+        let spelling_n = count_for(counts, "spelling", issues, Some("spelling"));
+        let grammar_n = count_for(counts, "grammar", issues, Some("grammar"));
+        let clarity_n = count_for(counts, "clarity", issues, Some("clarity"));
+        let style_n = count_for(counts, "style", issues, Some("style"));
+
+        let entries = [
+            Entry::new(IssueCategory::All.index(), crate::i18n::fmt(tl!("All ({count})"), &[("count", &total.to_string())])),
+            Entry::new(IssueCategory::Spelling.index(), crate::i18n::fmt(tl!("Spelling ({count})"), &[("count", &spelling_n.to_string())])),
+            Entry::new(IssueCategory::Grammar.index(), crate::i18n::fmt(tl!("Grammar ({count})"), &[("count", &grammar_n.to_string())])),
+            Entry::new(IssueCategory::Clarity.index(), crate::i18n::fmt(tl!("Clarity ({count})"), &[("count", &clarity_n.to_string())])),
+            Entry::new(IssueCategory::Style.index(), crate::i18n::fmt(tl!("Style ({count})"), &[("count", &style_n.to_string())])),
+        ];
+        let mut cat_idx = form.category.index();
+        Segmented::new(tl!("Category"), Bind::bound(&mut cat_idx), &entries).show(ui);
+        form.category = IssueCategory::from_index(cat_idx);
+
+        if issues.is_empty() {
+            Notice::new(Tone::Good, tl!("No writing issues found.")).show(ui);
+        } else {
+            let mut shown_any = false;
+            for (idx, issue) in issues.iter().enumerate() {
+                let category = issue.get("category").and_then(Value::as_str).unwrap_or("");
+                if !form.category.matches(category) {
+                    continue;
+                }
+                shown_any = true;
+                let severity = issue.get("severity").and_then(Value::as_str).unwrap_or("");
+                let title = issue.get("title").and_then(Value::as_str).unwrap_or("");
+                let explanation = issue.get("explanation").and_then(Value::as_str).unwrap_or("");
+                let matched = issue.get("text").and_then(Value::as_str).unwrap_or("");
+                let suggestions: Vec<String> =
+                    issue.get("suggestions").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+                let start = issue.get("start").cloned().unwrap_or(Value::Null);
+                let end = issue.get("end").cloned().unwrap_or(Value::Null);
+                let has_range = start.is_object() && end.is_object();
+                let tone = category_tone(category, severity);
+
+                Stack::new().surface(SurfaceKind::Frame).pad(Pad::Regular).gap(Gap::Tight).fill_width().id_salt(("editor_issue", idx)).show(
+                    ui,
+                    |ui, _| {
+                        Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+                            Badge::new(category_label(category)).variant(Variant::look(Emphasis::Soft, tone)).show(ui);
+                            let mut jump = Button::new(tl!("Jump")).enabled(has_range).id_salt(("editor_jump", idx));
+                            if !matched.is_empty() {
+                                jump = jump.tooltip(crate::i18n::fmt(tl!("Jump to {text}"), &[("text", matched)]));
+                            }
+                            if jump.show(ui).clicked() {
+                                ask = Some(OverviewAsk::Jump { start: start.clone(), end: end.clone() });
+                            }
+                        });
+                        if !title.is_empty() {
+                            Text::new(title.to_owned()).role(TypeRole::BodyStrong).show(ui);
+                        }
+                        if !explanation.is_empty() {
+                            Text::new(explanation.to_owned()).shade(Shade::Muted).show(ui);
+                        }
+                        if !matched.is_empty() {
+                            Text::styled(vec![Span::new(matched.to_owned()).flag(tone)]).show(ui);
+                        }
+                        if !suggestions.is_empty() {
+                            Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
+                                for (s_idx, suggestion) in suggestions.iter().enumerate() {
+                                    let label = if suggestion.is_empty() { tl!("Remove").to_owned() } else { suggestion.clone() };
+                                    if Button::new(label)
+                                        .variant(Variant::look(Emphasis::Outline, Tone::Accent))
+                                        .enabled(has_range)
+                                        .id_salt(("editor_fix", idx, s_idx))
+                                        .show(ui)
+                                        .clicked()
+                                    {
+                                        ask = Some(OverviewAsk::ApplyFix { start: start.clone(), end: end.clone(), replacement: suggestion.clone() });
+                                    }
+                                }
+                            });
+                        }
+                    },
+                );
+            }
+            if !shown_any {
+                Notice::new(Tone::Neutral, tl!("No issues in this category.")).show(ui);
+            }
+        }
+    }
+
+    let ctx = ui.ctx().clone();
+    let Some(ask) = ask else { return };
+    match ask {
+        OverviewAsk::Refresh => form.refresh_overview(app),
+        OverviewAsk::SwitchToStepByStep => match app.execute("review.spelling", json!({})) {
+            Ok(issue) => *form = SpellingForm::new(app, issue),
+            Err(e) => form.overview_error = e,
+        },
+        OverviewAsk::Jump { start, end } => {
+            let _ = app.run("select.range", json!({"anchor": start, "focus": end}));
+            app.canvas.focus_page(&ctx);
+        }
+        OverviewAsk::ApplyFix { start, end, replacement } => {
+            match app.run("review.applyEditorFix", json!({"start": start, "end": end, "replacement": replacement})) {
+                Ok(_) => form.refresh_overview(app),
+                Err(e) => form.overview_error = e,
+            }
+        }
     }
 }
 
