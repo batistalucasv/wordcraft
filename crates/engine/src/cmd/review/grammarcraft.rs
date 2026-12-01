@@ -12,6 +12,79 @@ const CLI_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 const MAX_OVERVIEW_ISSUES: usize = 500;
 const READING_WPM: f64 = 200.0;
 
+/// GrammarCraft writing goals and real-time assistant settings stored on [`Session`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WritingPrefs {
+    pub audience: String,
+    pub formality: String,
+    pub preset: String,
+    pub realtime: bool,
+}
+
+impl Default for WritingPrefs {
+    fn default() -> Self {
+        Self { audience: "general".into(), formality: "neutral".into(), preset: "default".into(), realtime: true }
+    }
+}
+
+impl WritingPrefs {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "audience": self.audience,
+            "formality": self.formality,
+            "preset": self.preset,
+            "realtime": self.realtime,
+        })
+    }
+
+    fn effective_goals(&self) -> (&str, &str) {
+        if self.audience == "general" && self.formality == "neutral" {
+            return match self.preset.as_str() {
+                "academic" => ("specialized", "formal"),
+                "technical" => ("technical_executive", "neutral"),
+                "marketing" => ("general", "informal"),
+                _ => (self.audience.as_str(), self.formality.as_str()),
+            };
+        }
+        (self.audience.as_str(), self.formality.as_str())
+    }
+}
+
+fn preset_defaults(preset: &str) -> (&'static str, &'static str) {
+    match preset {
+        "academic" => ("specialized", "formal"),
+        "technical" => ("technical_executive", "neutral"),
+        "marketing" => ("general", "informal"),
+        _ => ("general", "neutral"),
+    }
+}
+
+fn validate_opt_enum(v: &Value, key: &str, allowed: &[&str]) -> Result<Option<String>, CmdError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let Some(val) = raw.as_str() else {
+        return Err(CmdError::Params(format!("`{key}` must be a string")));
+    };
+    if !allowed.contains(&val) {
+        return Err(CmdError::Params(format!("invalid `{key}` {val:?}")));
+    }
+    Ok(Some(val.to_string()))
+}
+
+fn validate_opt_bool(v: &Value, key: &str) -> Result<Option<bool>, CmdError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    raw.as_bool().map(Some).ok_or_else(|| CmdError::Params(format!("`{key}` must be a boolean")))
+}
+
 struct ParaSlice {
     path: Path,
     doc_start: usize,
@@ -58,15 +131,48 @@ impl IssueCounts {
     }
 }
 
+pub(super) fn writing_prefs(s: &mut Session, v: &Value) -> CmdResult {
+    let audience = validate_opt_enum(v, "audience", &["general", "specialized", "technical_executive"])?;
+    let formality = validate_opt_enum(v, "formality", &["informal", "neutral", "formal"])?;
+    let preset = validate_opt_enum(v, "preset", &["default", "academic", "technical", "marketing", "concise"])?;
+    let realtime = validate_opt_bool(v, "realtime")?;
+
+    if let Some(p_name) = preset {
+        let (def_aud, def_form) = preset_defaults(&p_name);
+        s.writing_prefs.preset = p_name;
+        if audience.is_none() {
+            s.writing_prefs.audience = def_aud.to_string();
+        }
+        if formality.is_none() {
+            s.writing_prefs.formality = def_form.to_string();
+        }
+    }
+    if let Some(a) = audience {
+        s.writing_prefs.audience = a;
+    }
+    if let Some(f) = formality {
+        s.writing_prefs.formality = f;
+    }
+    if let Some(rt) = realtime {
+        s.writing_prefs.realtime = rt;
+    }
+    Ok(s.writing_prefs.to_json())
+}
+
 pub(super) fn editor_overview(s: &mut Session, _v: &Value) -> CmdResult {
+    Ok(compute_overview(s))
+}
+
+fn compute_overview(s: &Session) -> Value {
     let body = collect_body(s);
+    let (audience, formality) = s.writing_prefs.effective_goals();
     if !body.text.trim().is_empty()
-        && let Some(cli_json) = run_grammarcraft_cli(&body.text, &body.lang_tag)
+        && let Some(cli_json) = run_grammarcraft_cli(&body.text, &body.lang_tag, audience, formality)
         && let Some(overview) = build_cli_overview(s, &body, &cli_json)
     {
-        return Ok(overview);
+        return overview;
     }
-    Ok(build_builtin_overview(s, &body))
+    build_builtin_overview(s, &body)
 }
 
 pub(super) fn apply_editor_fix(s: &mut Session, v: &Value) -> CmdResult {
@@ -78,6 +184,64 @@ pub(super) fn apply_editor_fix(s: &mut Session, v: &Value) -> CmdResult {
     s.sel = Selection { anchor: start, focus: end };
     crate::cmd::type_text(s, &replacement)?;
     sel_result(s)
+}
+
+pub(super) fn apply_all_editor_fixes(s: &mut Session, v: &Value) -> CmdResult {
+    let category = validate_opt_enum(v, "category", &["all", "spelling", "grammar", "clarity", "style"])?.unwrap_or_else(|| "all".into());
+    let overview = compute_overview(s);
+    let fixes = collect_non_overlapping_fixes(s, &overview, &category);
+
+    let mut applied = 0usize;
+    for (start, end, replacement) in fixes.into_iter().rev() {
+        if validate_pos_range(s, &start, &end).is_ok() {
+            s.sel = Selection { anchor: start, focus: end };
+            crate::cmd::type_text(s, &replacement)?;
+            applied = applied.saturating_add(1);
+        }
+    }
+
+    let fresh = compute_overview(s);
+    Ok(json!({ "applied": applied, "overview": fresh }))
+}
+
+fn collect_non_overlapping_fixes(s: &Session, overview: &Value, category: &str) -> Vec<(Pos, Pos, String)> {
+    let Some(items) = overview.get("issues").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut candidates: Vec<(Pos, Pos, String)> = Vec::new();
+    for item in items {
+        if let Some(fix) = extract_applicable_fix(s, item, category) {
+            candidates.push(fix);
+        }
+    }
+    candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+    let mut accepted: Vec<(Pos, Pos, String)> = Vec::with_capacity(candidates.len());
+    let mut last_end: Option<Pos> = None;
+    for (start, end, rep) in candidates {
+        let overlaps = last_end.as_ref().is_some_and(|prev| start < *prev || (start == end && start == *prev));
+        if overlaps {
+            continue;
+        }
+        last_end = Some(end.clone());
+        accepted.push((start, end, rep));
+    }
+    accepted
+}
+
+fn extract_applicable_fix(s: &Session, item: &Value, category: &str) -> Option<(Pos, Pos, String)> {
+    let item_cat = item.get("category").and_then(Value::as_str)?;
+    if category != "all" && item_cat != category {
+        return None;
+    }
+    let replacement = item.get("suggestions").and_then(Value::as_array)?.first()?.as_str()?.to_string();
+    let start = item.get("start").and_then(parse_pos)?;
+    let end = item.get("end").and_then(parse_pos)?;
+    if start == end && replacement.is_empty() {
+        return None;
+    }
+    validate_pos_range(s, &start, &end).ok()?;
+    Some((start, end, replacement))
 }
 
 fn validate_pos_range(s: &Session, start: &Pos, end: &Pos) -> Result<(), CmdError> {
@@ -316,19 +480,19 @@ fn truncate_utf8(text: &str, max_bytes: usize) -> &str {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn run_grammarcraft_cli(_text: &str, _lang_tag: &str) -> Option<Value> {
+fn run_grammarcraft_cli(_text: &str, _lang_tag: &str, _audience: &str, _formality: &str) -> Option<Value> {
     None
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_grammarcraft_cli(text: &str, lang_tag: &str) -> Option<Value> {
+fn run_grammarcraft_cli(text: &str, lang_tag: &str, audience: &str, formality: &str) -> Option<Value> {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
 
     let bin = std::env::var_os("GRAMMARCRAFT_BIN").filter(|v| !v.is_empty()).unwrap_or_else(|| std::ffi::OsString::from("grammarcraft-cli"));
 
     let mut child = Command::new(&bin)
-        .args(["quick-review", "--stdin", "--lang", lang_tag, "--format", "json"])
+        .args(["quick-review", "--stdin", "--lang", lang_tag, "--audience", audience, "--formality", formality, "--format", "json"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -406,6 +570,7 @@ fn build_cli_overview(s: &Session, body: &CollectedBody, cli_json: &Value) -> Op
         "fleschEase": body.flesch_ease,
         "readingMinutes": body.reading_minutes,
         "tone": tone,
+        "prefs": s.writing_prefs.to_json(),
         "counts": counts.to_json(),
         "issues": issues,
     }))
@@ -553,6 +718,7 @@ fn build_builtin_overview(s: &Session, body: &CollectedBody) -> Value {
         "fleschEase": body.flesch_ease,
         "readingMinutes": body.reading_minutes,
         "tone": tone,
+        "prefs": s.writing_prefs.to_json(),
         "counts": counts.to_json(),
         "issues": issues,
     })

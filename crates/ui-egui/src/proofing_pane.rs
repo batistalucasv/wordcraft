@@ -3,7 +3,7 @@
 use craft::behavior::{DisplayOrder, ItemSource};
 use craft::theme::variant::Tone;
 use craft::theme::{Emphasis, Variant};
-use craft::ui::buttons::{Button, IconButton};
+use craft::ui::buttons::{Button, IconButton, ToggleButton};
 use craft::ui::choice::Segmented;
 use craft::ui::contract::{
     ActivateOn, Bind, CollectionEvent, Entry, Gap, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
@@ -73,6 +73,16 @@ impl IssueCategory {
             Self::Style => category.eq_ignore_ascii_case("style"),
         }
     }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Spelling => "spelling",
+            Self::Grammar => "grammar",
+            Self::Clarity => "clarity",
+            Self::Style => "style",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -91,6 +101,10 @@ pub struct SpellingForm {
     document: u64,
     #[serde(skip)]
     epoch: u64,
+    #[serde(skip)]
+    last_body_epoch: u64,
+    #[serde(skip)]
+    pending_refresh_at: Option<f64>,
     #[serde(skip)]
     selection: Selection,
     /// The suggestion row whose more-options menu is open.
@@ -143,6 +157,8 @@ impl SpellingForm {
             category: IssueCategory::All,
             document: app.session.document_id(),
             epoch: app.session.ime_body_epoch(),
+            last_body_epoch: app.session.ime_body_epoch(),
+            pending_refresh_at: None,
             selection: app.session.sel.clone(),
             menu_row: None,
         }
@@ -151,6 +167,7 @@ impl SpellingForm {
     /// Creates the proofing pane in Writing Overview mode (`review.editor`), fetching live metrics
     /// and categorized issues from `review.editorOverview`.
     pub fn new_editor(app: &mut WordApp) -> Self {
+        let epoch = app.session.ime_body_epoch();
         let mut form = Self {
             issue: Value::Null,
             replacement: String::new(),
@@ -163,7 +180,9 @@ impl SpellingForm {
             overview_error: String::new(),
             category: IssueCategory::All,
             document: app.session.document_id(),
-            epoch: app.session.ime_body_epoch(),
+            epoch,
+            last_body_epoch: epoch,
+            pending_refresh_at: None,
             selection: app.session.sel.clone(),
             menu_row: None,
         };
@@ -171,10 +190,28 @@ impl SpellingForm {
         form
     }
 
+    /// Whether the proofing pane is currently in Writing Overview mode.
+    pub(crate) fn is_overview(&self) -> bool {
+        self.mode == ProofingMode::Overview
+    }
+
+    /// Updates cached overview state from an already computed `review.editorOverview` payload.
+    pub(crate) fn apply_overview_payload(&mut self, app: &WordApp, overview: Value) {
+        self.document = app.session.document_id();
+        self.epoch = app.session.ime_body_epoch();
+        self.last_body_epoch = self.epoch;
+        self.pending_refresh_at = None;
+        self.selection = app.session.sel.clone();
+        self.overview = Some(overview);
+        self.overview_error.clear();
+    }
+
     /// Refreshes the Writing Overview payload via `review.editorOverview`.
     pub fn refresh_overview(&mut self, app: &mut WordApp) {
         self.document = app.session.document_id();
         self.epoch = app.session.ime_body_epoch();
+        self.last_body_epoch = self.epoch;
+        self.pending_refresh_at = None;
         self.selection = app.session.sel.clone();
         match app.execute("review.editorOverview", json!({})) {
             Ok(overview) => {
@@ -452,8 +489,36 @@ fn body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
 enum OverviewAsk {
     Refresh,
     SwitchToStepByStep,
+    ApplyAll,
+    SetRealtime(bool),
     Jump { start: Value, end: Value },
     ApplyFix { start: Value, end: Value, replacement: String },
+}
+
+fn audience_label(raw: &str) -> &'static str {
+    match raw {
+        "specialized" => tl!("Specialized"),
+        "technical_executive" => tl!("Technical / Executive"),
+        _ => tl!("General"),
+    }
+}
+
+fn formality_label(raw: &str) -> &'static str {
+    match raw {
+        "informal" => tl!("Informal"),
+        "formal" => tl!("Formal"),
+        _ => tl!("Neutral"),
+    }
+}
+
+fn preset_label(raw: &str) -> &'static str {
+    match raw {
+        "academic" => tl!("Academic"),
+        "technical" => tl!("Technical"),
+        "marketing" => tl!("Marketing"),
+        "concise" => tl!("Concise"),
+        _ => tl!("Default"),
+    }
 }
 
 fn score_variant(score: f64) -> Variant {
@@ -518,6 +583,38 @@ fn count_for(counts: Option<&Value>, key: &str, issues: &[Value], cat: Option<&s
 }
 
 fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
+    let realtime = form
+        .overview
+        .as_ref()
+        .and_then(|o| o.get("prefs"))
+        .and_then(|p| p.get("realtime"))
+        .and_then(Value::as_bool)
+        .unwrap_or(app.session.writing_prefs.realtime);
+
+    let current_doc = app.session.document_id();
+    let current_epoch = app.session.ime_body_epoch();
+    let now = ui.ctx().input(|i| i.time);
+    if current_doc != form.document {
+        form.pending_refresh_at = None;
+        form.refresh_overview(app);
+    } else if realtime {
+        if current_epoch != form.last_body_epoch {
+            form.last_body_epoch = current_epoch;
+            form.pending_refresh_at = Some(now + 0.35);
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(360));
+        } else if let Some(deadline) = form.pending_refresh_at {
+            if now >= deadline {
+                form.pending_refresh_at = None;
+                form.refresh_overview(app);
+            } else {
+                let remaining = ((deadline - now).max(0.01) * 1000.0).ceil() as u64;
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(remaining.min(360)));
+            }
+        }
+    } else {
+        form.pending_refresh_at = None;
+    }
+
     let mut ask: Option<OverviewAsk> = None;
 
     Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
@@ -529,22 +626,58 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         }
     });
 
+    let prefs_val = form.overview.as_ref().and_then(|o| o.get("prefs"));
+    let audience = prefs_val.and_then(|p| p.get("audience")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.audience.as_str());
+    let formality = prefs_val.and_then(|p| p.get("formality")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.formality.as_str());
+    let preset = prefs_val.and_then(|p| p.get("preset")).and_then(Value::as_str).unwrap_or(app.session.writing_prefs.preset.as_str());
+
+    let filtered_count = form.overview.as_ref().and_then(|o| o.get("issues")).and_then(Value::as_array).map_or(0usize, |items| {
+        items
+            .iter()
+            .filter(|issue| {
+                let cat = issue.get("category").and_then(Value::as_str).unwrap_or("");
+                form.category.matches(cat) && issue.get("suggestions").and_then(Value::as_array).is_some_and(|s| !s.is_empty())
+            })
+            .count()
+    });
+
     Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
+        if Button::new(tl!("Apply All")).variant(Variant::PRIMARY).enabled(filtered_count > 0).id_salt("editor_apply_all").show(ui).clicked() {
+            ask = Some(OverviewAsk::ApplyAll);
+        }
+        if let Some(next_rt) = ToggleButton::new(tl!("Real-Time"), Bind::given(realtime)).id_salt("editor_realtime_toggle").show(ui).value().copied()
+        {
+            ask = Some(OverviewAsk::SetRealtime(next_rt));
+        }
         if Button::new(tl!("Refresh")).id_salt("editor_refresh").show(ui).clicked() {
             ask = Some(OverviewAsk::Refresh);
         }
         if Button::new(tl!("Step-by-Step (F7)")).id_salt("editor_step_by_step").show(ui).clicked() {
             ask = Some(OverviewAsk::SwitchToStepByStep);
         }
+    });
+
+    Row::new().wrap(true).gap(Gap::Tight).show(ui, |ui, _| {
         if let Some(lang) = form.overview.as_ref().and_then(|o| o.get("language")).and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Badge::new(lang.to_owned()).variant(Variant::look(Emphasis::Outline, Tone::Neutral)).show(ui);
+        }
+        Badge::new(crate::i18n::fmt(tl!("Audience: {value}"), &[("value", audience_label(audience))]))
+            .variant(Variant::look(Emphasis::Soft, Tone::Neutral))
+            .show(ui);
+        Badge::new(crate::i18n::fmt(tl!("Formality: {value}"), &[("value", formality_label(formality))]))
+            .variant(Variant::look(Emphasis::Soft, Tone::Neutral))
+            .show(ui);
+        if preset != "default" {
+            Badge::new(crate::i18n::fmt(tl!("Preset: {value}"), &[("value", preset_label(preset))]))
+                .variant(Variant::look(Emphasis::Soft, Tone::Info))
+                .show(ui);
         }
     });
 
     if !form.overview_error.is_empty() {
         Notice::new(Tone::Bad, form.overview_error.clone()).show(ui);
     }
-    if form.document != app.session.document_id() || form.epoch != app.session.ime_body_epoch() {
+    if !realtime && (form.document != app.session.document_id() || form.epoch != app.session.ime_body_epoch()) {
         Notice::new(Tone::Info, tl!("The document changed. Refresh to update findings.")).show(ui);
     }
 
@@ -668,6 +801,20 @@ fn overview_body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         OverviewAsk::Refresh => form.refresh_overview(app),
         OverviewAsk::SwitchToStepByStep => match app.execute("review.spelling", json!({})) {
             Ok(issue) => *form = SpellingForm::new(app, issue),
+            Err(e) => form.overview_error = e,
+        },
+        OverviewAsk::ApplyAll => match app.run("review.applyAllEditorFixes", json!({"category": form.category.as_str()})) {
+            Ok(res) => {
+                if let Some(overview) = res.get("overview").filter(|o| o.is_object()) {
+                    form.apply_overview_payload(app, overview.clone());
+                } else {
+                    form.refresh_overview(app);
+                }
+            }
+            Err(e) => form.overview_error = e,
+        },
+        OverviewAsk::SetRealtime(next_rt) => match app.run("review.writingPrefs", json!({"realtime": next_rt})) {
+            Ok(_) => form.refresh_overview(app),
             Err(e) => form.overview_error = e,
         },
         OverviewAsk::Jump { start, end } => {

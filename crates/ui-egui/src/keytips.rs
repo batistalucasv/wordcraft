@@ -425,6 +425,20 @@ fn controls(tab: &str) -> Vec<Control> {
             c("Full Screen", "view.fullScreen"),
             c("Macros", "tools.macros"),
         ],
+        "Writing" => vec![
+            c("Writing Overview", "review.editor"),
+            c("Step-by-Step (F7)", "review.spelling"),
+            c("Apply All Fixes", "review.applyAllEditorFixes"),
+            c("Real-Time", "review.writingPrefs"),
+            c("Refresh", "review.editor"),
+            m("Audience", "review.writingPrefs"),
+            m("Formality", "review.writingPrefs"),
+            m("Preset", "review.writingPrefs"),
+            c("Thesaurus", "review.thesaurus"),
+            d("Word Count", "wordCount"),
+            c("Language", "review.language"),
+            c("Add to Dictionary", "review.addToDictionary"),
+        ],
         "Help" => vec![d("Help", "about"), c("Community Discord", "ui.discord"), d("Commands", "commands")],
         "Table Design" => {
             vec![m("Shading", "table.shading"), m("Borders", "table.borders"), c("Border Painter", "table.borderPainter")]

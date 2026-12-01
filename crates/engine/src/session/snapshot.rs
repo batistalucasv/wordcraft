@@ -153,6 +153,7 @@ impl Session {
             // The other windows, like `view`: not part of the document or its history.
             windows: _,
             prefs: _,
+            writing_prefs: _,
             system_region: _,
             keymap: _,
             // Derived from `document_id` and `rev`: rebuilt on the next read, not an edit.

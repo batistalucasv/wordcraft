@@ -33,6 +33,7 @@ mod table;
 mod tabs;
 mod underline;
 mod view;
+mod writing;
 
 pub(crate) use arrange::wrap_text_items;
 use charts::{chart_design, smart_art_design};
@@ -66,6 +67,7 @@ pub use tabs::{
     TABS, contextual_tabs, has_chart_selected, has_picture_selected, has_shape_selected, has_smart_art_selected, in_table_public, resolve_tab,
 };
 use view::{outlining, view};
+use writing::writing;
 
 /// What a pass with no ribbon reports.
 pub(crate) fn no_ribbon() -> RibbonOutput<String> {
@@ -224,6 +226,7 @@ fn tab_body(row: &mut RibbonRow<'_>, app: &mut WordApp, tab: &str) {
         "View" => view(row, app),
         "Developer" => developer(row, app),
         "Citations" => zotero(row, app),
+        "Writing" => writing(row, app),
         "Help" => help(row, app),
         "Table Design" => table_design(row, app),
         "Table Layout" => table_layout(row, app),

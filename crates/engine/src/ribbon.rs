@@ -15,8 +15,8 @@ use crate::Registry;
 
 /// The ribbon's tabs in their default order. `File` opens Backstage: it is always first and
 /// isn't part of the customizable list.
-pub const TABS: [&str; 13] =
-    ["File", "Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Citations", "Help"];
+pub const TABS: [&str; 14] =
+    ["File", "Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Citations", "Writing", "Help"];
 /// Tabs that come up with the selection; custom tabs can't take their names.
 pub const CONTEXTUAL_TABS: [&str; 7] =
     ["Table Design", "Table Layout", "Picture Format", "Shape Format", "Equation", "Chart Design", "SmartArt Design"];
@@ -460,18 +460,18 @@ mod tests {
         run(json!({"add": {"tab": "Mine", "group": "New Group", "command": "format.bold"}})).unwrap();
         run(json!({"newGroup": {"tab": "Insert", "name": "Extras"}})).unwrap();
         run(json!({"add": {"tab": "Insert", "group": "Extras", "command": "edit.copy"}})).unwrap();
-        run(json!({"rename": {"tab": "Mine", "to": "Writing"}})).unwrap();
-        let r = run(json!({"move": {"tab": "Writing", "by": -5}, "qatAdd": "format.bold", "qatRemove": "file.save"})).unwrap();
+        run(json!({"rename": {"tab": "Mine", "to": "Notes"}})).unwrap();
+        let r = run(json!({"move": {"tab": "Notes", "by": -5}, "qatAdd": "format.bold", "qatRemove": "file.save"})).unwrap();
         let tabs = r["tabs"].as_array().unwrap();
-        assert_eq!(tabs[0]["name"], "Writing");
+        assert_eq!(tabs[0]["name"], "Notes");
         assert_eq!(tabs[0]["groups"][0]["commands"], json!(["format.bold"]));
         assert!(tabs.iter().any(|t| t["name"] == "Draw" && t["hidden"] == true));
         assert_eq!(r["qat"], json!(["edit.undo", "edit.redo", "format.bold"]));
         // Built-in tabs keep their names and can only be hidden; reserved and unknown names fail.
         assert!(run(json!({"rename": {"tab": "Home", "to": "Start"}})).is_err());
         assert!(run(json!({"remove": {"tab": "Home"}})).is_err());
-        assert!(run(json!({"rename": {"tab": "Writing", "to": "insert"}})).is_err());
-        assert!(run(json!({"add": {"tab": "Writing", "group": "New Group", "command": "no.such"}})).is_err());
+        assert!(run(json!({"rename": {"tab": "Notes", "to": "insert"}})).is_err());
+        assert!(run(json!({"add": {"tab": "Notes", "group": "New Group", "command": "no.such"}})).is_err());
         assert!(run(json!({"move": {"tab": "Nope", "by": 1}})).is_err());
         assert!(s.ui_requests.is_empty(), "programmatic calls never open dialogs");
         s.run("tools.customizeRibbon", &json!({"reset": true})).unwrap();
@@ -506,7 +506,7 @@ mod tests {
         let mut j: RibbonLayout = serde_json::from_value(junk).unwrap();
         j.retain_known(&reg);
         let tabs = j.tabs();
-        assert_eq!(tabs.len(), TABS.len(), "11 built-in tabs and Mine: {tabs:?}");
+        assert_eq!(tabs.len(), TABS.len(), "built-in tabs and Mine: {tabs:?}");
         assert_eq!(tabs[0].groups[0].commands, ["format.bold"]);
         assert!(tabs.iter().any(|t| t.custom && t.name == "Mine" && !t.hidden));
         assert_eq!(j.qat(), ["edit.undo"]);
