@@ -77,10 +77,18 @@ rows (save, close, reopen) are at risk until it is fixed.
 Charts and SmartArt editing, the Draw tab, `.doc` writing, PDF Reflow, the remaining interface
 languages, screen-reader access, ecosystem decisions (VBA, add-ins, cloud), an in-app assistant.
 
+### Writing Assistant & GrammarCraft integration
+
+- **Landed on fork `main` (`f3f91f838`, PR #204):** `review.editorOverview`, `review.applyEditorFix`, and the `Home › Editor` Writing Overview pane (`Pane::Proofing`) backed by `grammarcraft-cli` with `wordcraft_proof` fallback.
+- **Dedicated Ribbon Tab (mirroring `Citations` in `crates/engine/src/ribbon.rs` `TABS`):** top-level tab alongside `Citations` hosting Writing Overview, Step-by-Step (`F7`), Apply All Safe Fixes, Real-Time toggle, Writing Goals (`Audience`/`Formality`/`Context`/`Purpose`), Style Guide Presets & JSON I/O, Tone/Clarity filters, and Personal Dictionary.
+- **Real-Time Correction & Live Tuning:** debounced live re-analysis as the user types (`ime_body_epoch`), real-time score/underline/issue updates when goals or presets change, bulk `Apply All` fixes with single-step undo, and inline canvas suggestion cards.
+- **Future Live Translation (`translate.live`):** `Off | EN | PT-BR | ES` selector in the dedicated ribbon tab and Writing Assistant pane for sentence-completion and selection translation with atomic undo and rich formatting preservation.
+
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-11-30 | minor | Writing Assistant & GrammarCraft integration: recorded landed `review.editorOverview` / `review.applyEditorFix` / `Home › Editor` Writing Overview pane (`f3f91f838`, PR #204) and planned dedicated ribbon tab, real-time correction/live tuning, and future `translate.live` milestones. |
 | 2026-11-28 | minor | Current focus: beta distance re-measured after the craft-ui port, ~175–275 h (was ~150–230 h): the #7671 work (~25–45 h) added to the beta gaps; ready for real work ~63% (was ~60%) |
 | 2026-11-28 | minor | Current focus rewritten: craft-ui port (#7101) landed, epic #7671 first, then one craft-libs repin, then the beta gaps; open PR count restated (1,535); alpha gate marked not re-verified since the port; M14 releases and M15 locale count updated. Readiness estimates unchanged. |
 | 2026-11-12 | minor | #5875 round 18: package entry and availability lookups carry explicit absence/unknown states; the observation gate resolves bounded helper/accessor aliases and pins completeness predicates and reader derives. Qualified standard macros and four inert attributes are supported; named-field bindings and trait bodies remain closed grammar. Synthetic controls only; independent endpoint review remains required and readiness estimates are unchanged. |
