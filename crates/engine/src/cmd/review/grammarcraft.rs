@@ -11,6 +11,32 @@ const MAX_CLI_OUTPUT_BYTES: u64 = 8 * 1024 * 1024;
 const CLI_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 const MAX_OVERVIEW_ISSUES: usize = 500;
 const READING_WPM: f64 = 200.0;
+pub const MAX_STYLE_RULES: usize = 256;
+pub const MAX_STYLE_GUIDE_JSON_BYTES: usize = 512 * 1024;
+const MAX_STYLE_PATTERN_BYTES: usize = 256;
+
+/// One declarative style-guide rule evaluated during `review.editorOverview`.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct StyleGuideRule {
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    pub kind: String,
+    pub pattern: String,
+    #[serde(default)]
+    pub replacement: String,
+    #[serde(default)]
+    pub message: String,
+    #[serde(default, alias = "caseSensitive")]
+    pub case_sensitive: bool,
+}
+
+/// Imported or active editorial style guide attached to [`WritingPrefs`].
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct StyleGuideData {
+    pub name: String,
+    pub rules: Vec<StyleGuideRule>,
+}
 
 /// GrammarCraft writing goals and real-time assistant settings stored on [`Session`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,11 +46,19 @@ pub struct WritingPrefs {
     pub preset: String,
     pub realtime: bool,
     pub live_translate: String,
+    pub style_guide: Option<StyleGuideData>,
 }
 
 impl Default for WritingPrefs {
     fn default() -> Self {
-        Self { audience: "general".into(), formality: "neutral".into(), preset: "default".into(), realtime: true, live_translate: "off".into() }
+        Self {
+            audience: "general".into(),
+            formality: "neutral".into(),
+            preset: "default".into(),
+            realtime: true,
+            live_translate: "off".into(),
+            style_guide: None,
+        }
     }
 }
 
@@ -36,6 +70,10 @@ impl WritingPrefs {
             "preset": self.preset,
             "realtime": self.realtime,
             "liveTranslate": self.live_translate,
+            "styleGuide": self.style_guide.as_ref().map(|sg| json!({
+                "name": sg.name,
+                "ruleCount": sg.rules.len(),
+            })),
         })
     }
 
@@ -588,6 +626,8 @@ fn build_cli_overview(s: &Session, body: &CollectedBody, cli_json: &Value) -> Op
         issues.push(mapped);
     }
 
+    append_style_guide_issues(s, body, &mut issues, &mut counts);
+
     let language = cli_json.get("language").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).unwrap_or(&body.lang_tag);
     let score = extract_cli_score(cli_json.get("score"));
     let tone = extract_cli_tone(cli_json.get("tone"));
@@ -736,6 +776,9 @@ fn build_builtin_overview(s: &Session, body: &CollectedBody) -> Value {
             }
         }
     }
+
+    let added_style = append_style_guide_issues(s, body, &mut issues, &mut counts);
+    penalty += (added_style as f64) * 1.0;
 
     let score = compute_builtin_score(body.words, &issues, penalty);
     let tone = detect_simple_tone(&body.text);
@@ -1067,4 +1110,411 @@ fn match_initial_case(original: &str, replacement: &str) -> String {
     } else {
         replacement.to_owned()
     }
+}
+
+pub(super) fn export_style_guide(s: &mut Session, v: &Value) -> CmdResult {
+    let payload = build_style_guide_export_payload(s);
+    let json_str = serde_json::to_string_pretty(&payload).map_err(|e| CmdError::Failed(format!("failed to serialize style guide: {e}")))?;
+    if json_str.len() > MAX_STYLE_GUIDE_JSON_BYTES {
+        return Err(CmdError::Failed("style guide exceeds maximum JSON size".into()));
+    }
+
+    if let Some(path) = validate_opt_path(v, "path")? {
+        crate::file_access::check_write(&path).map_err(CmdError::Params)?;
+        crate::io::write_file(&path, json_str.as_bytes()).map_err(CmdError::Failed)?;
+    }
+
+    let name = payload.get("name").and_then(Value::as_str).unwrap_or("WordCraft Style Guide");
+    let rule_count = payload.get("rules").and_then(Value::as_array).map_or(0, Vec::len);
+    Ok(json!({
+        "json": json_str,
+        "name": name,
+        "ruleCount": rule_count,
+    }))
+}
+
+pub(super) fn import_style_guide(s: &mut Session, v: &Value) -> CmdResult {
+    let raw = read_style_guide_input(v)?;
+    if raw.len() > MAX_STYLE_GUIDE_JSON_BYTES {
+        return Err(CmdError::Params(format!("style guide JSON exceeds {MAX_STYLE_GUIDE_JSON_BYTES} bytes")));
+    }
+    let parsed: Value = serde_json::from_str(&raw).map_err(|e| CmdError::Params(format!("invalid style guide JSON: {e}")))?;
+    if !parsed.is_object() {
+        return Err(CmdError::Params("style guide JSON must be an object".into()));
+    }
+    if parsed.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err(CmdError::Params("style guide `version` must be 1".into()));
+    }
+
+    let preset = validate_opt_enum(&parsed, "preset", &["default", "academic", "technical", "marketing", "concise"])?;
+    let audience = validate_opt_enum(&parsed, "audience", &["general", "specialized", "technical_executive"])?;
+    let formality = validate_opt_enum(&parsed, "formality", &["informal", "neutral", "formal"])?;
+    let guide = parse_style_guide_data(&parsed)?;
+
+    if let Some(p_name) = preset {
+        let (def_aud, def_form) = preset_defaults(&p_name);
+        s.writing_prefs.preset = p_name;
+        if audience.is_none() {
+            s.writing_prefs.audience = def_aud.to_string();
+        }
+        if formality.is_none() {
+            s.writing_prefs.formality = def_form.to_string();
+        }
+    }
+    if let Some(a) = audience {
+        s.writing_prefs.audience = a;
+    }
+    if let Some(f) = formality {
+        s.writing_prefs.formality = f;
+    }
+    let name = guide.name.clone();
+    let rule_count = guide.rules.len();
+    s.writing_prefs.style_guide = Some(guide);
+
+    let canonical = serde_json::to_string_pretty(&build_style_guide_export_payload(s))
+        .map_err(|e| CmdError::Failed(format!("failed to serialize style guide: {e}")))?;
+
+    Ok(json!({
+        "name": name,
+        "ruleCount": rule_count,
+        "json": canonical,
+    }))
+}
+
+pub(super) fn clear_style_guide(s: &mut Session, _v: &Value) -> CmdResult {
+    s.writing_prefs.style_guide = None;
+    Ok(s.writing_prefs.to_json())
+}
+
+fn validate_opt_path(v: &Value, key: &str) -> Result<Option<String>, CmdError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let Some(s) = raw.as_str() else {
+        return Err(CmdError::Params(format!("`{key}` must be a string")));
+    };
+    if s.trim().is_empty() || s.contains('\0') {
+        return Err(CmdError::Params(format!("`{key}` must be a non-empty valid path")));
+    }
+    Ok(Some(s.to_string()))
+}
+
+fn read_style_guide_input(v: &Value) -> Result<String, CmdError> {
+    if let Some(raw_val) = v.get("json").filter(|val| !val.is_null()) {
+        let Some(text) = raw_val.as_str() else {
+            return Err(CmdError::Params("`json` must be a string".into()));
+        };
+        return Ok(text.to_string());
+    }
+    let Some(path) = validate_opt_path(v, "path")? else {
+        return Err(CmdError::Params("`json` or `path` is required".into()));
+    };
+    crate::file_access::check_read(&path).map_err(CmdError::Params)?;
+    let bytes = crate::io::read_file_capped(&path, MAX_STYLE_GUIDE_JSON_BYTES as u64, "style guide").map_err(CmdError::Failed)?;
+    String::from_utf8(bytes).map_err(|_| CmdError::Params("style guide file must be valid UTF-8".into()))
+}
+
+fn build_style_guide_export_payload(s: &Session) -> Value {
+    let (name, rules): (String, Vec<StyleGuideRule>) = match &s.writing_prefs.style_guide {
+        Some(sg) => (sg.name.clone(), sg.rules.clone()),
+        None => (format!("WordCraft ({})", s.writing_prefs.preset), Vec::new()),
+    };
+    json!({
+        "version": 1,
+        "name": name,
+        "preset": s.writing_prefs.preset,
+        "audience": s.writing_prefs.audience,
+        "formality": s.writing_prefs.formality,
+        "rules": rules,
+    })
+}
+
+fn parse_style_guide_data(parsed: &Value) -> Result<StyleGuideData, CmdError> {
+    let name = match parsed.get("name") {
+        None | Some(Value::Null) => "Imported Style Guide".to_string(),
+        Some(v) => {
+            let s = v.as_str().ok_or_else(|| CmdError::Params("style guide `name` must be a string".into()))?.trim();
+            if s.is_empty() { "Imported Style Guide".to_string() } else { truncate_utf8(s, MAX_STYLE_PATTERN_BYTES).to_string() }
+        }
+    };
+    let raw_rules = parsed.get("rules").and_then(Value::as_array).ok_or_else(|| CmdError::Params("style guide `rules` must be an array".into()))?;
+    if raw_rules.len() > MAX_STYLE_RULES {
+        return Err(CmdError::Params(format!("style guide supports at most {MAX_STYLE_RULES} rules")));
+    }
+
+    let mut rules = Vec::with_capacity(raw_rules.len());
+    for (idx, item) in raw_rules.iter().enumerate() {
+        rules.push(parse_style_rule(idx, item)?);
+    }
+    Ok(StyleGuideData { name, rules })
+}
+
+fn parse_style_rule(idx: usize, item: &Value) -> Result<StyleGuideRule, CmdError> {
+    if !item.is_object() {
+        return Err(CmdError::Params(format!("rule {idx} must be a JSON object")));
+    }
+    let id = match item.get("id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => truncate_utf8(s, 128).to_string(),
+        None => format!("rule-{}", idx.saturating_add(1)),
+    };
+
+    if let Some(kind_obj) = item.get("kind").and_then(Value::as_object) {
+        return parse_grammarcraft_core_rule(idx, id, kind_obj);
+    }
+
+    let kind = item.get("kind").and_then(Value::as_str).ok_or_else(|| CmdError::Params(format!("rule {idx} requires `kind`")))?;
+    if !matches!(kind, "preferred_term" | "forbidden_pattern") {
+        return Err(CmdError::Params(format!("rule {idx} has invalid `kind` {kind:?}")));
+    }
+    let pattern = bounded_rule_str(item.get("pattern"), "pattern", idx, true)?;
+    let replacement = bounded_rule_str(item.get("replacement"), "replacement", idx, false)?;
+    let message = bounded_rule_str(item.get("message"), "message", idx, false)?;
+    let title = match item.get("title").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => truncate_utf8(t, MAX_STYLE_PATTERN_BYTES).to_string(),
+        None => default_rule_title(kind, &pattern),
+    };
+    let case_sensitive = item.get("case_sensitive").or_else(|| item.get("caseSensitive")).and_then(Value::as_bool).unwrap_or(false);
+
+    Ok(StyleGuideRule { id, title, kind: kind.to_string(), pattern, replacement, message, case_sensitive })
+}
+
+fn parse_grammarcraft_core_rule(idx: usize, id: String, kind_obj: &serde_json::Map<String, Value>) -> Result<StyleGuideRule, CmdError> {
+    let kind_type = kind_obj.get("type").and_then(Value::as_str).ok_or_else(|| CmdError::Params(format!("rule {idx} `kind.type` required")))?;
+    let val = Value::Object(kind_obj.clone());
+    match kind_type {
+        "preferred_term" => {
+            let pattern = bounded_rule_str(val.get("discouraged"), "discouraged", idx, true)?;
+            let replacement = bounded_rule_str(val.get("preferred"), "preferred", idx, false)?;
+            let message = bounded_rule_str(val.get("rationale"), "rationale", idx, false)?;
+            Ok(StyleGuideRule {
+                id,
+                title: format!("Prefer \"{replacement}\""),
+                kind: "preferred_term".into(),
+                pattern,
+                replacement,
+                message,
+                case_sensitive: false,
+            })
+        }
+        "brand_casing" => {
+            let exact = bounded_rule_str(val.get("exact"), "exact", idx, true)?;
+            let message = bounded_rule_str(val.get("rationale"), "rationale", idx, false)?;
+            Ok(StyleGuideRule {
+                id,
+                title: format!("Brand casing: {exact}"),
+                kind: "preferred_term".into(),
+                pattern: exact.clone(),
+                replacement: exact,
+                message,
+                case_sensitive: false,
+            })
+        }
+        "pattern_rule" => {
+            let pattern = bounded_rule_str(val.get("pattern"), "pattern", idx, true)?;
+            let replacement = bounded_rule_str(val.get("replacement"), "replacement", idx, false)?;
+            let message = bounded_rule_str(val.get("rationale"), "rationale", idx, false)?;
+            Ok(StyleGuideRule {
+                id,
+                title: format!("Avoid \"{pattern}\""),
+                kind: "forbidden_pattern".into(),
+                pattern,
+                replacement,
+                message,
+                case_sensitive: false,
+            })
+        }
+        _ => Err(CmdError::Params(format!("rule {idx} has unsupported `kind.type` {kind_type:?}"))),
+    }
+}
+
+fn bounded_rule_str(raw: Option<&Value>, field: &str, idx: usize, required_non_empty: bool) -> Result<String, CmdError> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        if required_non_empty {
+            return Err(CmdError::Params(format!("rule {idx} requires non-empty `{field}`")));
+        }
+        return Ok(String::new());
+    };
+    let Some(s) = val.as_str() else {
+        return Err(CmdError::Params(format!("rule {idx} `{field}` must be a string")));
+    };
+    let trimmed = s.trim();
+    if required_non_empty && trimmed.is_empty() {
+        return Err(CmdError::Params(format!("rule {idx} `{field}` must not be empty")));
+    }
+    if trimmed.len() > MAX_STYLE_PATTERN_BYTES {
+        return Err(CmdError::Params(format!("rule {idx} `{field}` exceeds {MAX_STYLE_PATTERN_BYTES} bytes")));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn default_rule_title(kind: &str, pattern: &str) -> String {
+    if kind == "forbidden_pattern" { format!("Avoid \"{pattern}\"") } else { format!("Style: \"{pattern}\"") }
+}
+
+fn append_style_guide_issues(s: &Session, body: &CollectedBody, issues: &mut Vec<Value>, counts: &mut IssueCounts) -> usize {
+    let Some(guide) = &s.writing_prefs.style_guide else {
+        return 0;
+    };
+    if guide.rules.is_empty() || issues.len() >= MAX_OVERVIEW_ISSUES {
+        return 0;
+    }
+
+    let mut added = 0usize;
+    'outer: for slice in &body.slices {
+        let Some(p) = s.doc.para(StoryRef::Body, &slice.path) else {
+            continue;
+        };
+        if p.text.is_empty() || p.text.len() > 100_000 {
+            continue;
+        }
+        for rule in &guide.rules {
+            for (start, end) in find_rule_matches(&p.text, rule) {
+                if issues.len() >= MAX_OVERVIEW_ISSUES {
+                    break 'outer;
+                }
+                let matched = p.text.get(start..end).unwrap_or("");
+                if rule.kind == "preferred_term" && !rule.replacement.is_empty() && matched == rule.replacement {
+                    continue;
+                }
+                let start_pos = Pos { story: StoryRef::Body, path: slice.path.clone(), off: start };
+                let end_pos = Pos { story: StoryRef::Body, path: slice.path.clone(), off: end };
+                let suggestions = if rule.replacement.is_empty() { Vec::new() } else { vec![rule.replacement.clone()] };
+                let title = if rule.title.is_empty() { default_rule_title(&rule.kind, &rule.pattern) } else { rule.title.clone() };
+                let explanation = if rule.message.is_empty() {
+                    if rule.replacement.is_empty() {
+                        format!("Avoid using \"{matched}\".")
+                    } else {
+                        format!("Prefer \"{}\" instead of \"{matched}\".", rule.replacement)
+                    }
+                } else {
+                    rule.message.clone()
+                };
+
+                counts.record("style");
+                added = added.saturating_add(1);
+                issues.push(json!({
+                    "category": "style",
+                    "severity": "suggestion",
+                    "ruleId": format!("style.guide.{}", rule.id),
+                    "title": title,
+                    "explanation": explanation,
+                    "text": matched,
+                    "suggestions": suggestions,
+                    "start": pos_json(&start_pos),
+                    "end": pos_json(&end_pos),
+                }));
+            }
+        }
+    }
+    added
+}
+
+fn find_rule_matches(text: &str, rule: &StyleGuideRule) -> Vec<(usize, usize)> {
+    let pat = rule.pattern.as_str();
+    if pat.is_empty() || text.len() < pat.len() {
+        return Vec::new();
+    }
+    if rule.case_sensitive {
+        find_exact_matches(text, pat)
+    } else if pat.is_ascii() {
+        find_ascii_ci_matches(text, pat)
+    } else {
+        find_unicode_ci_matches(text, pat)
+    }
+}
+
+fn find_exact_matches(text: &str, pat: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(rel) = text.get(cursor..).and_then(|s| s.find(pat)) {
+        let start = cursor.saturating_add(rel);
+        let end = start.saturating_add(pat.len());
+        if is_style_boundary(text, pat, start, end) {
+            out.push((start, end));
+            cursor = end;
+        } else {
+            cursor = advance_one_char(text, start);
+        }
+    }
+    out
+}
+
+fn find_ascii_ci_matches(text: &str, pat: &str) -> Vec<(usize, usize)> {
+    let hay = text.as_bytes();
+    let needle = pat.as_bytes();
+    let nlen = needle.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i.saturating_add(nlen) <= hay.len() {
+        if let Some(slice) = hay.get(i..i + nlen)
+            && slice.eq_ignore_ascii_case(needle)
+            && text.is_char_boundary(i)
+            && text.is_char_boundary(i + nlen)
+            && is_style_boundary(text, pat, i, i + nlen)
+        {
+            out.push((i, i + nlen));
+            i += nlen;
+            continue;
+        }
+        i = advance_one_char(text, i);
+    }
+    out
+}
+
+fn find_unicode_ci_matches(text: &str, pat: &str) -> Vec<(usize, usize)> {
+    let text_chars: Vec<(usize, char)> = text.char_indices().collect();
+    let pat_lower: Vec<char> = pat.chars().flat_map(char::to_lowercase).collect();
+    if pat_lower.is_empty() || text_chars.len() < pat_lower.len() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut idx = 0usize;
+    while idx < text_chars.len() {
+        if let Some(end_idx) = match_chars_ci(&text_chars, idx, &pat_lower)
+            && let Some(&(start, _)) = text_chars.get(idx)
+        {
+            let end = text_chars.get(end_idx).map_or(text.len(), |&(off, _)| off);
+            if is_style_boundary(text, pat, start, end) {
+                out.push((start, end));
+                idx = end_idx;
+                continue;
+            }
+        }
+        idx = idx.saturating_add(1);
+    }
+    out
+}
+
+fn match_chars_ci(text_chars: &[(usize, char)], start_idx: usize, pat_lower: &[char]) -> Option<usize> {
+    let mut t_idx = start_idx;
+    let mut p_idx = 0usize;
+    while p_idx < pat_lower.len() {
+        let &(_, ch) = text_chars.get(t_idx)?;
+        for lc in ch.to_lowercase() {
+            if pat_lower.get(p_idx) != Some(&lc) {
+                return None;
+            }
+            p_idx = p_idx.saturating_add(1);
+        }
+        t_idx = t_idx.saturating_add(1);
+    }
+    Some(t_idx)
+}
+
+fn advance_one_char(text: &str, off: usize) -> usize {
+    text.get(off..).and_then(|s| s.chars().next()).map_or(text.len(), |c| off.saturating_add(c.len_utf8()))
+}
+
+fn is_style_boundary(text: &str, pat: &str, start: usize, end: usize) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    if pat.chars().next().is_some_and(is_word) && text.get(..start).and_then(|s| s.chars().next_back()).is_some_and(is_word) {
+        return false;
+    }
+    if pat.chars().next_back().is_some_and(is_word) && text.get(end..).and_then(|s| s.chars().next()).is_some_and(is_word) {
+        return false;
+    }
+    true
 }

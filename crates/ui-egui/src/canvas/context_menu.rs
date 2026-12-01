@@ -24,6 +24,9 @@ pub(crate) enum ContextAsk {
 /// at the caret.
 pub(super) fn context_suggestions(app: &mut WordApp) {
     app.canvas.context_issue = app.session.run("review.suggestions", &json!({})).ok().filter(|v| !v.is_null());
+    if app.canvas.context_issue.is_none() {
+        app.canvas.context_issue = super::writing_overlay::issue_at_caret(app);
+    }
     app.canvas.context_synonyms = app.session.run("review.thesaurus", &json!({})).ok().and_then(|v| v.get("synonyms").cloned());
 }
 
@@ -128,8 +131,16 @@ fn rows(app: &mut WordApp, ui: &mut Ui) {
             let _ = MenuItem::heading(tl!("(no suggestions)").to_string()).show(ui);
         }
         for sgt in sugg {
-            if MenuItem::new(sgt.clone()).show(ui).ran {
-                let _ = app.run("review.applySuggestion", json!({"text": sgt}));
+            let label = if sgt.is_empty() { tl!("Remove").to_string() } else { sgt.clone() };
+            if MenuItem::new(label).show(ui).ran {
+                if let (Some(start), Some(end)) = (issue.get("start"), issue.get("end"))
+                    && start.is_object()
+                    && end.is_object()
+                {
+                    let _ = app.run("review.applyEditorFix", json!({"start": start, "end": end, "replacement": sgt}));
+                } else {
+                    let _ = app.run("review.applySuggestion", json!({"text": sgt}));
+                }
             }
         }
         if issue.get("kind").and_then(|k| k.as_str()) == Some("spelling") {

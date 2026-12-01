@@ -33,7 +33,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-pub use cmd::review::WritingPrefs;
+pub use cmd::review::{StyleGuideData, StyleGuideRule, WritingPrefs};
 pub use io::Password;
 pub use locale::{set_bookmark_error, set_reference_error, system_locale};
 pub use ribbon::RibbonLayout;

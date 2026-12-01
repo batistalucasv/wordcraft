@@ -74,6 +74,10 @@ pub(crate) enum AfterPick {
     /// document through Manage Sources (#2640).
     #[cfg(not(target_arch = "wasm32"))]
     Sources,
+    /// Import a GrammarCraft-compatible style guide JSON file (`review.importStyleGuide`).
+    StyleGuideImport,
+    /// Export the active style guide and writing goals to a JSON file (`review.exportStyleGuide`).
+    StyleGuideExport,
 }
 
 /// What to do once Save As has written the document.
@@ -204,6 +208,18 @@ impl WordApp {
             }
             after => {
                 let (name, bytes) = files.swap_remove(0);
+                if matches!(after, AfterPick::StyleGuideImport) {
+                    if bytes.len() > 512 * 1024 {
+                        return Err(tl!("Style guide file is too large (limit 512 KB).").to_string());
+                    }
+                    let text = String::from_utf8(bytes).map_err(|_| tl!("Style guide file must be valid UTF-8.").to_string())?;
+                    let r = self.run("review.importStyleGuide", json!({"json": text}));
+                    if let Ok(v) = &r {
+                        let sg_name = v.get("name").and_then(Value::as_str).unwrap_or("");
+                        self.status(crate::i18n::fmt(tl!("Imported style guide {name}"), &[("name", sg_name)]));
+                    }
+                    return r;
+                }
                 let data = base64_encode(&bytes);
                 match after {
                     AfterPick::OpenDocument { .. } => {
@@ -293,6 +309,52 @@ impl WordApp {
                     self.status(msg);
                 }
                 r
+            }
+            AfterPick::StyleGuideImport => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = path;
+                    Err("browser picker provides file contents".into())
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let meta = std::fs::metadata(&path).map_err(|e| format!("{path}: {e}"))?;
+                    if meta.len() > 512 * 1024 {
+                        let msg = tl!("Style guide file is too large (limit 512 KB).").to_string();
+                        self.status(msg.clone());
+                        return Err(msg);
+                    }
+                    let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+                    let r = self.run("review.importStyleGuide", json!({"json": text}));
+                    if let Ok(v) = &r {
+                        let sg_name = v.get("name").and_then(Value::as_str).unwrap_or("");
+                        self.status(crate::i18n::fmt(tl!("Imported style guide {name}"), &[("name", sg_name)]));
+                    } else if let Err(e) = &r {
+                        self.status(e.clone());
+                    }
+                    r
+                }
+            }
+            AfterPick::StyleGuideExport => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = path;
+                    Ok(json!({"exported": true}))
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let exported = self.execute("review.exportStyleGuide", json!({}))?;
+                    let json_text = exported.get("json").and_then(Value::as_str).unwrap_or("");
+                    if let Err(e) = std::fs::write(&path, json_text.as_bytes()) {
+                        let msg = format!("{path}: {e}");
+                        self.status(msg.clone());
+                        return Err(msg);
+                    }
+                    self.status(crate::i18n::fmt(tl!("Exported {path}"), &[("path", &interface_path(&path))]));
+                    Ok(exported)
+                }
             }
             AfterPick::Recipients => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
@@ -518,6 +580,29 @@ impl WordApp {
     pub(crate) fn pick_font(&mut self) {
         let req = with_open_filters(PickRequest::open_many("font"), "font");
         let _ = self.ask_file(req, AfterPick::Font);
+    }
+
+    /// Pick a Style Guide JSON file to import (`review.importStyleGuide`).
+    pub(crate) fn import_style_guide_dialog(&mut self) {
+        let req = PickRequest::open("styleGuide").filter(tl!("Style Guide JSON"), &["json"]);
+        let _ = self.ask_file(req, AfterPick::StyleGuideImport);
+    }
+
+    /// Pick a path (or download in browser) to export the active Style Guide JSON (`review.exportStyleGuide`).
+    pub(crate) fn export_style_guide_dialog(&mut self) {
+        let req =
+            PickRequest::save("styleGuide").file_name("style-guide.json").suggested_extension("json").filter(tl!("Style Guide JSON"), &["json"]);
+        if self.browser_saves() {
+            match self.execute("review.exportStyleGuide", json!({})) {
+                Ok(exported) => {
+                    let bytes = exported.get("json").and_then(Value::as_str).unwrap_or("").as_bytes().to_vec();
+                    let _ = self.host.files().save(req, bytes);
+                }
+                Err(e) => self.status(e),
+            }
+            return;
+        }
+        let _ = self.ask_file(req, AfterPick::StyleGuideExport);
     }
 
     /// Request loading local system installed fonts (web: queryLocalFonts).

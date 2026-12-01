@@ -120,4 +120,23 @@ pub(super) fn writing(row: &mut RibbonRow<'_>, app: &mut WordApp) {
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
+
+    row.group(RibbonGroup::new("writing.styleGuide", tl!("Style Guide").to_string(), crate::icons::spec("editor")), |ui| {
+        Button::command(CommandRef::new("ui.importStyleGuide"))
+            .label(tl!("Import\nJSON…").to_string())
+            .icon(crate::icons::spec("open"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+        Button::command(CommandRef::new("ui.exportStyleGuide"))
+            .label(tl!("Export\nJSON…").to_string())
+            .icon(crate::icons::spec("save"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+        Button::command(CommandRef::new("review.clearStyleGuide"))
+            .label(tl!("Clear\nStyle").to_string())
+            .icon(crate::icons::spec("clear"))
+            .enabled(prefs.style_guide.is_some())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+    });
 }
