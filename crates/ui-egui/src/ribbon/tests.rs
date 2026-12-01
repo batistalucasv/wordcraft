@@ -1415,3 +1415,22 @@ fn picture_and_shape_size_fields_show_unit_hints() {
         assert!(h.query_by_label_contains(expected).is_some(), "{tab} W: hover tooltip shows unit hint");
     }
 }
+
+#[test]
+fn writing_tab_follows_citations_and_renders_all_groups_without_panics() {
+    use egui::accesskit::Role;
+
+    let citations_idx = super::tabs::TABS.iter().position(|t| *t == "Citations").expect("Citations tab must exist");
+    assert_eq!(super::tabs::TABS.get(citations_idx + 1).copied(), Some("Writing"), "Writing must sit right after Citations in TABS");
+
+    let app = WordApp::new(Session::new(wordcraft_doc::Document::from_text("Sample paragraph.")), crate::Services::default());
+    let h = tab_harness(app, "Writing");
+
+    for group in ["Assistant", "Writing Goals", "Proofing & Metrics", "Translate", "Style Guide"] {
+        assert!(h.query_all(By::new().role(Role::Group).label(group)).next().is_some(), "Writing tab must render the {group} group");
+    }
+    for button in ["Writing\nOverview", "Apply All\nFixes", "Real-Time", "Audience", "Thesaurus", "Live Translate", "Import\nJSON…", "Export\nJSON…"]
+    {
+        assert!(h.query_all(By::new().label(button)).next().is_some(), "Writing tab missing control {button:?}");
+    }
+}

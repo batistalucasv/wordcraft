@@ -1518,3 +1518,217 @@ fn is_style_boundary(text: &str, pat: &str, start: usize, end: usize) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wordcraft_doc::Document;
+
+    #[test]
+    fn writing_prefs_validates_presets_and_rejects_invalid_values() {
+        let mut s = Session::new(Document::new());
+        let initial = s.run("review.writingPrefs", &json!({})).unwrap();
+        assert_eq!(initial["audience"], "general");
+        assert_eq!(initial["formality"], "neutral");
+        assert_eq!(initial["preset"], "default");
+        assert_eq!(initial["realtime"], true);
+        assert_eq!(initial["liveTranslate"], "off");
+        assert_eq!(initial["styleGuide"], Value::Null);
+
+        let academic = s.run("review.writingPrefs", &json!({"preset": "academic", "liveTranslate": "PT-br"})).unwrap();
+        assert_eq!(academic["preset"], "academic");
+        assert_eq!(academic["audience"], "specialized");
+        assert_eq!(academic["formality"], "formal");
+        assert_eq!(academic["liveTranslate"], "pt-BR");
+
+        let tech = s.run("review.writingPrefs", &json!({"preset": "technical", "realtime": false, "liveTranslate": "ES"})).unwrap();
+        assert_eq!(tech["audience"], "technical_executive");
+        assert_eq!(tech["formality"], "neutral");
+        assert_eq!(tech["realtime"], false);
+        assert_eq!(tech["liveTranslate"], "es");
+        assert_eq!(s.undo_depth(), 0, "review.writingPrefs must stay pure");
+
+        for bad in [
+            json!({"audience": "aliens"}),
+            json!({"formality": "royal"}),
+            json!({"preset": "poetry"}),
+            json!({"realtime": "yes"}),
+            json!({"liveTranslate": "fr-FR"}),
+        ] {
+            assert!(matches!(s.run("review.writingPrefs", &bad), Err(CmdError::Params(_))), "expected Params error for {bad}");
+        }
+        let after_err = s.run("review.writingPrefs", &json!({})).unwrap();
+        assert_eq!(after_err, tech, "rejected calls must leave prefs intact");
+    }
+
+    #[test]
+    fn editor_overview_computes_readability_counts_and_style_guide() {
+        let mut s = Session::new(Document::from_text("The brwn fox jumps over the lazy dog."));
+        s.run(
+            "review.importStyleGuide",
+            &json!({
+                "json": json!({
+                    "version": 1,
+                    "name": "House Style",
+                    "rules": [{
+                        "id": "prefer-energetic",
+                        "title": "Use vivid adjective",
+                        "kind": "preferred_term",
+                        "pattern": "lazy",
+                        "replacement": "energetic",
+                        "message": "Prefer energetic."
+                    }]
+                }).to_string()
+            }),
+        )
+        .unwrap();
+
+        let overview = s.run("review.editorOverview", &json!({})).unwrap();
+        assert!(matches!(overview["engine"].as_str(), Some("wordcraft-proof" | "grammarcraft-cli")));
+        assert!(overview["fleschEase"].as_f64().is_some_and(|v| v.is_finite() && v > 0.0));
+        assert!(overview["readingMinutes"].as_f64().is_some_and(|v| v.is_finite() && v > 0.0));
+        assert_eq!(overview["prefs"]["styleGuide"]["name"], "House Style");
+        assert_eq!(overview["prefs"]["styleGuide"]["ruleCount"], 1);
+
+        let issues = overview["issues"].as_array().unwrap();
+        assert_eq!(overview["counts"]["total"].as_u64(), Some(issues.len() as u64));
+        let sum = overview["counts"]["spelling"].as_u64().unwrap()
+            + overview["counts"]["grammar"].as_u64().unwrap()
+            + overview["counts"]["clarity"].as_u64().unwrap()
+            + overview["counts"]["style"].as_u64().unwrap();
+        assert_eq!(sum, overview["counts"]["total"].as_u64().unwrap());
+        assert!(issues.iter().any(|i| i["category"] == "spelling" && i["text"] == "brwn"));
+        assert!(issues.iter().any(|i| i["ruleId"] == "style.guide.prefer-energetic" && i["text"] == "lazy"));
+
+        // Deterministic built-in fallback check regardless of PATH.
+        let builtin = build_builtin_overview(&s, &collect_body(&s));
+        assert_eq!(builtin["engine"], "wordcraft-proof");
+        assert!(builtin["issues"].as_array().unwrap().iter().any(|i| i["ruleId"] == "style.guide.prefer-energetic"));
+    }
+
+    #[test]
+    fn apply_editor_fix_and_batch_apply_all_support_utf8_and_single_undo() {
+        let mut s = Session::new(Document::from_text("Olá brwn café."));
+        s.run("select.range", &json!({"anchor": {"block": 0, "off": 5}, "focus": {"block": 0, "off": 9}})).unwrap();
+        s.run("format.bold", &json!({"value": true})).unwrap();
+
+        // Invalid ranges rejected.
+        assert!(matches!(
+            s.run("review.applyEditorFix", &json!({"start": {"block": 0, "off": 9}, "end": {"block": 0, "off": 5}, "replacement": "x"})),
+            Err(CmdError::Params(_))
+        ));
+        assert!(matches!(
+            s.run("review.applyEditorFix", &json!({"start": {"block": 9, "off": 0}, "end": {"block": 9, "off": 1}, "replacement": "x"})),
+            Err(CmdError::Params(_))
+        ));
+
+        s.run("review.applyEditorFix", &json!({"start": {"block": 0, "off": 5}, "end": {"block": 0, "off": 9}, "replacement": "brown"})).unwrap();
+        assert_eq!(s.doc.plain_text(StoryRef::Body), "Olá brown café.");
+        let para = s.doc.para(StoryRef::Body, &Path::top(0)).unwrap();
+        assert_eq!(para.props_of_char(5).bold, Some(true), "formatting preserved");
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.doc.plain_text(StoryRef::Body), "Olá brwn café.");
+
+        // Batch apply across two paragraphs inside one undo step.
+        let mut batch = Session::new(Document::from_text("A brwn fox.\nThe brwn dog."));
+        batch
+            .run(
+                "review.importStyleGuide",
+                &json!({
+                    "json": json!({
+                        "version": 1,
+                        "name": "Batch Style",
+                        "rules": [
+                            {"id": "swap-brwn", "kind": "preferred_term", "pattern": "brwn", "replacement": "brown"},
+                            {"id": "swap-fox", "kind": "preferred_term", "pattern": "fox", "replacement": "cat"}
+                        ]
+                    }).to_string()
+                }),
+            )
+            .unwrap();
+        let depth_before = batch.undo_depth();
+        let res = batch.run("review.applyAllEditorFixes", &json!({"category": "style"})).unwrap();
+        assert_eq!(res["applied"], 3);
+        assert_eq!(batch.doc.plain_text(StoryRef::Body), "A brown cat.\nThe brown dog.");
+        assert_eq!(batch.undo_depth(), depth_before + 1, "batch fixes collapse into one undo step");
+        batch.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(batch.doc.plain_text(StoryRef::Body), "A brwn fox.\nThe brwn dog.");
+    }
+
+    #[test]
+    fn style_guide_import_export_and_clear_validate_schema() {
+        let mut s = Session::new(Document::new());
+        let imported = s
+            .run(
+                "review.importStyleGuide",
+                &json!({
+                    "json": json!({
+                        "version": 1,
+                        "name": "Team Guide",
+                        "preset": "academic",
+                        "rules": [
+                            {"id": "no-utilize", "kind": "preferred_term", "pattern": "utilize", "replacement": "use"},
+                            {"id": "avoid-todo", "kind": "forbidden_pattern", "pattern": "TBD", "replacement": "", "case_sensitive": true}
+                        ]
+                    }).to_string()
+                }),
+            )
+            .unwrap();
+        assert_eq!(imported["name"], "Team Guide");
+        assert_eq!(imported["ruleCount"], 2);
+        assert_eq!(s.writing_prefs.preset, "academic");
+
+        let exported = s.run("review.exportStyleGuide", &json!({})).unwrap();
+        assert_eq!(exported["name"], "Team Guide");
+        assert_eq!(exported["ruleCount"], 2);
+        let round_trip: Value = serde_json::from_str(exported["json"].as_str().unwrap()).unwrap();
+        assert_eq!(round_trip["version"], 1);
+        assert_eq!(round_trip["rules"].as_array().unwrap().len(), 2);
+
+        // Validation rejections.
+        assert!(matches!(s.run("review.importStyleGuide", &json!({"json": "not json"})), Err(CmdError::Params(_))));
+        assert!(matches!(s.run("review.importStyleGuide", &json!({"json": r#"{"version":2,"rules":[]}"#})), Err(CmdError::Params(_))));
+        assert!(matches!(
+            s.run("review.importStyleGuide", &json!({"json": r#"{"version":1,"rules":[{"id":"bad","kind":"preferred_term","pattern":"   "}]}"#})),
+            Err(CmdError::Params(_))
+        ));
+        let oversized = "x".repeat(MAX_STYLE_GUIDE_JSON_BYTES + 1);
+        assert!(matches!(s.run("review.importStyleGuide", &json!({"json": oversized})), Err(CmdError::Params(_))));
+        assert!(matches!(s.run("review.exportStyleGuide", &json!({"path": ""})), Err(CmdError::Params(_))));
+
+        let cleared = s.run("review.clearStyleGuide", &json!({})).unwrap();
+        assert_eq!(cleared["styleGuide"], Value::Null);
+        assert!(s.writing_prefs.style_guide.is_none());
+    }
+
+    #[test]
+    fn translate_selection_and_live_translate_preserve_spaces_and_undo() {
+        let mut s = Session::new(Document::from_text("Bom dia!"));
+        // Refuses collapsed selection or "off" target.
+        assert!(matches!(s.run("review.translateSelection", &json!({})), Err(CmdError::Params(_))));
+        assert!(matches!(s.run("review.translateSelection", &json!({"target": "en"})), Err(CmdError::Params(_))));
+
+        s.run("select.all", &json!({})).unwrap();
+        let sel_res = s.run("review.translateSelection", &json!({"target": "en"})).unwrap();
+        assert_eq!(sel_res["translated"], true);
+        assert_eq!(sel_res["translatedText"], "Good morning!");
+        assert_eq!(s.doc.plain_text(StoryRef::Body), "Good morning!");
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.doc.plain_text(StoryRef::Body), "Bom dia!");
+
+        // Live translation when off returns translated: false.
+        let mut live = Session::new(Document::from_text("Bom dia. "));
+        live.run("caret.docEnd", &json!({})).unwrap();
+        let off_res = live.run("review.translateLive", &json!({})).unwrap();
+        assert_eq!(off_res["translated"], false);
+
+        live.run("review.writingPrefs", &json!({"liveTranslate": "en"})).unwrap();
+        let live_res = live.run("review.translateLive", &json!({})).unwrap();
+        assert_eq!(live_res["translated"], true);
+        assert_eq!(live_res["translatedText"], "Good morning.");
+        assert_eq!(live.doc.plain_text(StoryRef::Body), "Good morning. ");
+        assert_eq!(live.sel.focus.off, "Good morning. ".len(), "caret stays after trailing space");
+        live.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(live.doc.plain_text(StoryRef::Body), "Bom dia. ");
+    }
+}
