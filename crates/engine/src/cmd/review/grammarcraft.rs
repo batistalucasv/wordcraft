@@ -554,11 +554,99 @@ fn run_cli_json(_args: &[&str], _text: &str) -> Option<Value> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn resolve_grammarcraft_bin() -> std::ffi::OsString {
+    std::env::var_os("GRAMMARCRAFT_BIN").filter(|v| !v.is_empty()).unwrap_or_else(|| std::ffi::OsString::from("grammarcraft-cli"))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct PersistentApiClient {
+    bin: std::ffi::OsString,
+    child: std::process::Child,
+    stdin: std::io::BufWriter<std::process::ChildStdin>,
+    stdout: std::io::BufReader<std::process::ChildStdout>,
+    next_id: u64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for PersistentApiClient {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PersistentApiClient {
+    fn spawn(bin: &std::ffi::OsString) -> Option<Self> {
+        use std::process::{Command, Stdio};
+        let mut child = Command::new(bin).args(["api", "--stdio"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+        let stdin = std::io::BufWriter::new(child.stdin.take()?);
+        let stdout = std::io::BufReader::new(child.stdout.take()?);
+        let mut client = Self { bin: bin.clone(), child, stdin, stdout, next_id: 1 };
+        let health = client.call("v1.health", json!({}))?;
+        (health.get("status").and_then(Value::as_str) == Some("ok")).then_some(client)
+    }
+
+    fn call(&mut self, method: &str, params: Value) -> Option<Value> {
+        use std::io::{BufRead, Read, Write};
+        let id = self.next_id;
+        self.next_id = self.next_id.saturating_add(1);
+        let req = serde_json::to_string(&json!({ "api_version": "1", "id": id, "method": method, "params": params })).ok()?;
+        writeln!(self.stdin, "{req}").ok()?;
+        self.stdin.flush().ok()?;
+        let mut line = String::new();
+        let n = (&mut self.stdout).take(MAX_CLI_OUTPUT_BYTES).read_line(&mut line).ok()?;
+        if n == 0 {
+            return None;
+        }
+        let reply: Value = serde_json::from_str(line.trim_end()).ok()?;
+        if reply.get("ok") != Some(&Value::Bool(true)) {
+            return None;
+        }
+        reply.get("result").cloned()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn call_persistent_api(steps: &[(&str, Value)]) -> Option<Value> {
+    static API_CLIENT: std::sync::OnceLock<std::sync::Mutex<Option<PersistentApiClient>>> = std::sync::OnceLock::new();
+    let bin = resolve_grammarcraft_bin();
+    let lock = API_CLIENT.get_or_init(|| std::sync::Mutex::new(None));
+    let mut guard = lock.lock().ok()?;
+    for attempt in 0..2 {
+        let needs_spawn = guard.as_ref().is_none_or(|c| c.bin != bin);
+        if needs_spawn {
+            *guard = PersistentApiClient::spawn(&bin);
+        }
+        let client = guard.as_mut()?;
+        let mut last = None;
+        let mut failed = false;
+        for (method, params) in steps {
+            match client.call(method, params.clone()) {
+                Some(res) => last = Some(res),
+                None => {
+                    failed = true;
+                    break;
+                }
+            }
+        }
+        if !failed {
+            return last;
+        }
+        *guard = None;
+        if attempt > 0 {
+            break;
+        }
+    }
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn run_cli_json(args: &[&str], text: &str) -> Option<Value> {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
 
-    let bin = std::env::var_os("GRAMMARCRAFT_BIN").filter(|v| !v.is_empty()).unwrap_or_else(|| std::ffi::OsString::from("grammarcraft-cli"));
+    let bin = resolve_grammarcraft_bin();
 
     let mut child = Command::new(&bin).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
 
@@ -608,6 +696,17 @@ fn run_cli_json(args: &[&str], text: &str) -> Option<Value> {
 }
 
 fn run_grammarcraft_cli(text: &str, lang_tag: &str, audience: &str, formality: &str) -> Option<Value> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let bounded = truncate_utf8(text, MAX_CLI_INPUT_BYTES);
+        if let Some(res) = call_persistent_api(&[
+            ("v1.doc.set_text", json!({ "text": bounded })),
+            ("v1.goals.set", json!({ "audience": audience, "formality": formality })),
+            ("v1.review.check", json!({ "language": lang_tag })),
+        ]) {
+            return Some(res);
+        }
+    }
     run_cli_json(&["quick-review", "--stdin", "--lang", lang_tag, "--audience", audience, "--formality", formality, "--format", "json"], text)
 }
 
@@ -628,7 +727,13 @@ fn build_cli_overview(s: &Session, body: &CollectedBody, cli_json: &Value) -> Op
 
     append_style_guide_issues(s, body, &mut issues, &mut counts);
 
-    let language = cli_json.get("language").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).unwrap_or(&body.lang_tag);
+    let language = cli_json
+        .get("language")
+        .or_else(|| cli_json.get("language_tag"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(&body.lang_tag);
     let score = extract_cli_score(cli_json.get("score"));
     let tone = extract_cli_tone(cli_json.get("tone"));
 
@@ -646,8 +751,10 @@ fn build_cli_overview(s: &Session, body: &CollectedBody, cli_json: &Value) -> Op
 }
 
 fn map_cli_issue(s: &Session, body: &CollectedBody, item: &Value, counts: &mut IssueCounts) -> Option<Value> {
-    let start_byte = item.get("start").and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
-    let end_byte = item.get("end").and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
+    let span = item.get("span");
+    let start_byte =
+        item.get("start").or_else(|| span.and_then(|sp| sp.get("start"))).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
+    let end_byte = item.get("end").or_else(|| span.and_then(|sp| sp.get("end"))).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
     let start_pos = doc_offset_to_pos(s, &body.slices, start_byte)?;
     let end_pos = doc_offset_to_pos(s, &body.slices, end_byte)?;
     if start_pos > end_pos {
@@ -1041,6 +1148,18 @@ fn completed_sentence_before_caret(s: &Session, caret: &Pos) -> Option<(usize, u
 }
 
 fn translate_text_with_fallback(text: &str, target: &str) -> Option<(String, String)> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let bounded = truncate_utf8(text, MAX_CLI_INPUT_BYTES);
+        if let Some(res) = call_persistent_api(&[
+            ("v1.translate.configure", json!({ "enabled": true, "target_lang": target, "allow_remote": false })),
+            ("v1.translate.live", json!({ "text": bounded, "target_lang": target, "apply": false })),
+        ]) && let Some(out) = res.get("translated_text").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
+        {
+            let provider = res.get("provider").and_then(Value::as_str).unwrap_or("grammarcraft-api").to_string();
+            return Some((out.to_string(), provider));
+        }
+    }
     if let Some(cli) = run_cli_json(&["translate", "--target", target, "--stdin", "--format", "json"], text)
         && let Some(out) = cli.get("translated_text").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
     {
@@ -1730,5 +1849,34 @@ mod tests {
         assert_eq!(live.sel.focus.off, "Good morning. ".len(), "caret stays after trailing space");
         live.run("edit.undo", &json!({})).unwrap();
         assert_eq!(live.doc.plain_text(StoryRef::Body), "Bom dia. ");
+    }
+
+    #[test]
+    fn build_cli_overview_maps_persistent_api_v1_review_check_shape() {
+        let s = Session::new(Document::from_text("Teh cat slept."));
+        let body = collect_body(&s);
+        let v1_result = json!({
+            "language_tag": "en-US",
+            "score": { "score": 88 },
+            "tone": { "dominant": [{ "kind": "neutral" }] },
+            "issues": [{
+                "rule_id": "spelling.typo",
+                "category": "SpellingAndGrammar",
+                "severity": "Warning",
+                "span": { "start": 0, "end": 3 },
+                "title": "Possible typo",
+                "explanation": "Did you mean `The`?",
+                "replacements": [{ "text": "The" }]
+            }]
+        });
+        let overview = build_cli_overview(&s, &body, &v1_result).expect("mapped overview");
+        assert_eq!(overview["engine"], "grammarcraft-cli");
+        assert_eq!(overview["language"], "en-US");
+        assert_eq!(overview["score"], 88);
+        assert_eq!(overview["tone"], "neutral");
+        let issues = overview["issues"].as_array().expect("issues");
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0]["text"], "Teh");
+        assert_eq!(issues[0]["suggestions"], json!(["The"]));
     }
 }
