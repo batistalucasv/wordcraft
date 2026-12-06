@@ -418,6 +418,63 @@ fn runtime_data_is_exempt_and_wording_is_not() {
 /// with `--nocapture`; `cargo xtask test` and `ci` run it that way instead of in the main test run.
 /// It can also run with the other tests: input is synthetic and timed by `TIME`, Read Aloud never
 /// starts a speech thread, and process-wide names other tests change are gathered every frame.
+fn sweep_pseudo_ribbon_controls(all_tabs: &[&str], math_placeholders: &std::collections::HashSet<String>) -> Vec<(String, String)> {
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(6).min(all_tabs.len());
+    let chunk_size = all_tabs.len().div_ceil(workers);
+    let per_worker: Vec<Vec<(String, String)>> = std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for chunk in all_tabs.chunks(chunk_size) {
+            handles.push(scope.spawn(move || sweep_pseudo_ribbon_chunk(chunk, math_placeholders)));
+        }
+        handles.into_iter().map(|h| h.join().expect("audit tab worker")).collect()
+    });
+    per_worker.into_iter().flatten().collect()
+}
+
+fn sweep_pseudo_ribbon_chunk(chunk: &[&str], math_placeholders: &std::collections::HashSet<String>) -> Vec<(String, String)> {
+    let open = |tab: &str| {
+        let ctx = crate::test_harness::context();
+        super::embedded_host(&ctx);
+        let mut app = pseudo_app(&ctx);
+        match tab {
+            "Table Design" | "Table Layout" => drop(app.run("insert.table", json!({"rows": 2, "cols": 2}))),
+            "Equation" => drop(app.run("insert.equation", json!({}))),
+            "SmartArt Design" => drop(app.run("insert.smartArt", json!({"layout": "process"}))),
+            "Chart Design" => drop(app.run("insert.chart", json!({"type": "column"}))),
+            _ => {}
+        }
+        let _ = app.run("ui.tab", json!({"tab": tab}));
+        frame(&ctx, &mut app);
+        (ctx, app)
+    };
+    let mut local = Vec::new();
+    for &tab in chunk {
+        let (ctx, _) = open(tab);
+        for at in ribbon_controls(&ctx) {
+            let (ctx, mut app) = open(tab);
+            let hovered = frames(&ctx, &mut app, vec![vec![egui::Event::PointerMoved(at)]; 3]);
+            collect_untranslated(&app, math_placeholders, &format!("{tab} › hover"), hovered, &mut local);
+            let drawn = frames(&ctx, &mut app, click(at, egui::PointerButton::Primary));
+            collect_untranslated(&app, math_placeholders, &format!("{tab} › click"), drawn, &mut local);
+        }
+    }
+    super::apply_language(super::Lang::EN);
+    local
+}
+
+fn collect_untranslated(
+    app: &WordApp,
+    math_placeholders: &std::collections::HashSet<String>,
+    state: &str,
+    drawn: Vec<String>,
+    out: &mut Vec<(String, String)>,
+) {
+    let exempt = Exempt::new(app, math_placeholders);
+    for t in drawn.into_iter().filter(|t| english_words(t) && !exempt.allows(app, t)) {
+        out.push((t, state.to_string()));
+    }
+}
+
 #[test]
 fn untranslated_interface_text() {
     let ctx = crate::test_harness::context();
@@ -539,31 +596,9 @@ fn untranslated_interface_text() {
     // A fresh app per control, set up the same way, so no click changes what the next one hits
     // (Escape, for one, leaves an equation and takes the Equation tab with it).
     let contextual = ["Table Design", "Table Layout", "Equation", "Chart Design", "SmartArt Design"];
-    let open = |tab: &str| {
-        let ctx = crate::test_harness::context();
-        let mut app = pseudo_app(&ctx);
-        match tab {
-            "Table Design" | "Table Layout" => drop(app.run("insert.table", json!({"rows": 2, "cols": 2}))),
-            "Equation" => drop(app.run("insert.equation", json!({}))),
-            "SmartArt Design" => drop(app.run("insert.smartArt", json!({"layout": "process"}))),
-            "Chart Design" => drop(app.run("insert.chart", json!({"type": "column"}))),
-            _ => {}
-        }
-        let _ = app.run("ui.tab", json!({"tab": tab}));
-        frame(&ctx, &mut app);
-        (ctx, app)
-    };
-    for tab in tabs.iter().chain(&contextual) {
-        let (ctx, _) = open(tab);
-        let controls = ribbon_controls(&ctx);
-        for at in controls {
-            let (ctx, mut app) = open(tab);
-            // Hover first (tooltips), then click (menus, dialogs).
-            let hovered = frames(&ctx, &mut app, vec![vec![egui::Event::PointerMoved(at)]; 3]);
-            record(&app, &format!("{tab} › hover"), hovered);
-            let drawn = frames(&ctx, &mut app, click(at, egui::PointerButton::Primary));
-            record(&app, &format!("{tab} › click"), drawn);
-        }
+    let all_tabs: Vec<&str> = tabs.iter().copied().chain(contextual).collect();
+    for (t, state) in sweep_pseudo_ribbon_controls(&all_tabs, &math_placeholders) {
+        found.entry(t).or_default().push(state);
     }
     super::apply_language(super::Lang::EN);
     let mut report = String::new();
@@ -987,10 +1022,26 @@ fn the_arabic_interface_is_mirrored_and_never_panics() {
     let _ = app.run("insert.equation", json!({}));
     let _ = app.run("ui.tab", json!({"tab": "Equation"}));
     frame(&ctx, &mut app);
-    // Every ribbon control on every tab, hovered and clicked: its tooltip, menu or dialog.
+    super::apply_language(super::Lang::EN);
+}
+
+fn check_arabic_ribbon_controls_batch(batch: usize, batches: usize) {
+    let Some(ar) = super::Lang::from_code("ar") else {
+        eprintln!("skipped: built without the craft-i18n Arabic catalog (set CRAFT_I18N_DIR to a checkout)");
+        return;
+    };
+    let start = |ctx: &egui::Context| {
+        let mut app = fresh_app(ctx);
+        app.ui.language = "ar".into();
+        frame(ctx, &mut app);
+        app
+    };
+    super::apply_language(ar);
+    let tabs: Vec<&str> = crate::ribbon::TABS.iter().copied().filter(|t| *t != "File").collect();
     let contextual = ["Table Design", "Table Layout", "Equation"];
     let open = |tab: &str| {
         let ctx = crate::test_harness::context();
+        super::embedded_host(&ctx);
         let mut app = start(&ctx);
         match tab {
             "Table Design" | "Table Layout" => drop(app.run("insert.table", json!({"rows": 2, "cols": 2}))),
@@ -1001,7 +1052,10 @@ fn the_arabic_interface_is_mirrored_and_never_panics() {
         frame(&ctx, &mut app);
         (ctx, app)
     };
-    for tab in tabs.iter().chain(&contextual) {
+    for (idx, tab) in tabs.iter().chain(&contextual).enumerate() {
+        if idx % batches != batch {
+            continue;
+        }
         let (ctx, mut app) = open(tab);
         for at in ribbon_controls(&ctx) {
             frames(&ctx, &mut app, vec![vec![egui::Event::PointerMoved(at)]; 2]);
@@ -1015,4 +1069,24 @@ fn the_arabic_interface_is_mirrored_and_never_panics() {
         }
     }
     super::apply_language(super::Lang::EN);
+}
+
+#[test]
+fn the_arabic_ribbon_controls_never_panic_part_0() {
+    check_arabic_ribbon_controls_batch(0, 4);
+}
+
+#[test]
+fn the_arabic_ribbon_controls_never_panic_part_1() {
+    check_arabic_ribbon_controls_batch(1, 4);
+}
+
+#[test]
+fn the_arabic_ribbon_controls_never_panic_part_2() {
+    check_arabic_ribbon_controls_batch(2, 4);
+}
+
+#[test]
+fn the_arabic_ribbon_controls_never_panic_part_3() {
+    check_arabic_ribbon_controls_batch(3, 4);
 }
