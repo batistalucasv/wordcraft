@@ -31,7 +31,8 @@ impl Session {
     /// Start an editing session at the document beginning with empty history and
     /// default view, preferences and a yellow highlighter independent of document undo.
     pub fn new(doc: Document) -> Self {
-        Self::with_registry(doc, Arc::new(crate::cmd::registry()))
+        static REGISTRY: std::sync::LazyLock<Arc<Registry>> = std::sync::LazyLock::new(|| Arc::new(crate::cmd::registry()));
+        Self::with_registry(doc, Arc::clone(&REGISTRY))
     }
 
     /// Initialise session defaults while sharing the immutable command registry with previews.
