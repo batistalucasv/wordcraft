@@ -411,8 +411,7 @@ fn smart_art_design_layouts_are_one_strip_and_size_is_labelled() {
 /// No group's content runs into its label: View › Show stacked four check boxes in a column
 /// made for three, so "Hide White Space" was drawn under "Show". Every tab, every language: each
 /// control lies inside its group's access node.
-#[test]
-fn ribbon_groups_fit_above_their_labels() {
+fn check_ribbon_groups_fit_batch(batch: usize, batches: usize) {
     fn rects(node: &egui_kittest::Node<'_>, out: &mut Vec<egui::Rect>) {
         for child in node.children() {
             // The framework's parts (a split button's arrow, a field's adornments) can be nodes with no
@@ -438,7 +437,10 @@ fn ribbon_groups_fit_above_their_labels() {
     // Menu and popup bodies the framework measures in a hidden layer below the window carry access nodes under the
     // app's groups; they are never drawn, so they cannot run into a label. Only what lies on screen is checked.
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(2560.0, 900.0));
-    for lang in crate::i18n::Lang::all() {
+    for (idx, lang) in crate::i18n::Lang::all().enumerate() {
+        if idx % batches != batch {
+            continue;
+        }
         let missing_script = match lang.code() {
             "ar" => crate::test_harness::skip_without_embedded_script("ribbon::tests::ribbon_groups_fit_above_their_labels (ar)", "Arab"),
             "hi" => crate::test_harness::skip_without_embedded_script("ribbon::tests::ribbon_groups_fit_above_their_labels (hi)", "Deva"),
@@ -472,6 +474,26 @@ fn ribbon_groups_fit_above_their_labels() {
     outside.sort();
     outside.dedup();
     assert!(outside.is_empty(), "controls outside their group: {outside:#?}");
+}
+
+#[test]
+fn ribbon_groups_fit_above_their_labels_batch_0() {
+    check_ribbon_groups_fit_batch(0, 4);
+}
+
+#[test]
+fn ribbon_groups_fit_above_their_labels_batch_1() {
+    check_ribbon_groups_fit_batch(1, 4);
+}
+
+#[test]
+fn ribbon_groups_fit_above_their_labels_batch_2() {
+    check_ribbon_groups_fit_batch(2, 4);
+}
+
+#[test]
+fn ribbon_groups_fit_above_their_labels_batch_3() {
+    check_ribbon_groups_fit_batch(3, 4);
 }
 
 /// #860: Review › Language (and the status bar) reach every proofing language, not just the
