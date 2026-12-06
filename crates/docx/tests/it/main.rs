@@ -22,6 +22,7 @@ mod legacy_forms;
 mod ligatures;
 mod line_numbering;
 mod malformed;
+mod matrix_save_size;
 mod missing_pictures;
 mod nested_block_controls;
 mod note_comments;

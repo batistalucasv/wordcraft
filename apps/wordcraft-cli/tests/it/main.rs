@@ -4,6 +4,7 @@ mod convert_fields;
 mod convert_font_notices;
 mod convert_region;
 mod custom_dictionary;
+mod documents;
 mod folder_options;
 mod help;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
