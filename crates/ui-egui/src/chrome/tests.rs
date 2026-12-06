@@ -724,10 +724,14 @@ fn status_bar_controls_width_cache_is_per_window_and_avoids_discard_loops() {
             full.drop_without_applying_deltas();
             (passes, delay)
         };
-        for _ in 0..4 {
+        // The canvas asks for one repaint when its page places settle (the pictures are made on the next pass), so a
+        // first calm pass is not yet the rest state: wait for two calm passes running.
+        let mut calm = 0;
+        for _ in 0..8 {
             let (_, delay) = run_pass(app);
             let step_ok = if expect_compact { app.chrome.status_fit.step() >= 1 } else { app.chrome.status_fit.step() == 0 };
-            if delay > Duration::ZERO && step_ok {
+            calm = if delay > Duration::ZERO && step_ok { calm + 1 } else { 0 };
+            if calm >= 2 {
                 break;
             }
         }
