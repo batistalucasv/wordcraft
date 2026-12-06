@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 /// How often a wait for the end event looks at whether reading moved on.
 const POLL: Duration = Duration::from_millis(30);
 /// Longest wait for a reply to a command (the server answers at once; this only bounds a stuck one).
-const REPLY_TIMEOUT: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(5) };
+const REPLY_TIMEOUT: Duration = if cfg!(test) { Duration::from_millis(120) } else { Duration::from_secs(5) };
 /// Most bytes of one sentence sent as message data: [`super::MAX_UTTERANCE`] chars of up to 4 bytes each.
 const MAX_MESSAGE_BYTES: usize = 4 * super::MAX_UTTERANCE;
 /// Speech Dispatcher's TCP port when `SPEECHD_ADDRESS` names none.
@@ -34,11 +34,11 @@ const START_WAIT: Duration = Duration::from_secs(5);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
 /// The end of a sentence is awaited this long after it began, plus [`SENTENCE_PER_CHAR`] for each
 /// character: far more than the slowest reading takes, so only a stuck server reaches it.
-const SENTENCE_BASE: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(30) };
-const SENTENCE_PER_CHAR: Duration = Duration::from_millis(400);
+const SENTENCE_BASE: Duration = if cfg!(test) { Duration::from_millis(120) } else { Duration::from_secs(30) };
+const SENTENCE_PER_CHAR: Duration = if cfg!(test) { Duration::from_millis(20) } else { Duration::from_millis(400) };
 /// Longest wait for a queued sentence to begin (behind other clients' speech, or paused before it
 /// began, which sends no pause event).
-const QUEUE_WAIT: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(120) };
+const QUEUE_WAIT: Duration = if cfg!(test) { Duration::from_millis(120) } else { Duration::from_secs(120) };
 /// The pauses before a sentence another client cancelled is sent again: the other client's
 /// message gets time to end, and the server holds ours back while a higher-priority one speaks.
 const RESEND_AFTER: [Duration; 2] =
@@ -785,7 +785,7 @@ mod tests {
         let h = server(srv, Ending::Hold);
         let req = Request { text: "Long sentence.", rate: 0, lang: None };
         let start = Instant::now();
-        let changed = || start.elapsed() > Duration::from_millis(300);
+        let changed = || start.elapsed() > Duration::from_millis(60);
         assert_eq!(converse(&Stream::Unix(client), &req, &changed).unwrap(), Outcome::Interrupted);
         let got = h.join().unwrap();
         assert_eq!(speaks(&got), 1, "{got:?}");
