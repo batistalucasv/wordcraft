@@ -58,4 +58,4 @@ jobs:
         if [ "$RUNNER_OS" = macOS ]; then
           cargo check -p wordcraft-web --target wasm32-unknown-unknown --locked
         fi
-      command: cargo test -p wordcraft -p wordcraft-ui-egui --locked
+      command: cargo test -p wordcraft -p wordcraft-ui-egui --lib --bins --tests --locked
