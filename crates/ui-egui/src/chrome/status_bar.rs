@@ -10,7 +10,7 @@ use craft::theme::variant::Variant;
 use craft::ui::bars::{Bar, BarKind, StatusMessage};
 use craft::ui::buttons::{Button, ButtonOutput, IconButton, ToggleButton};
 use craft::ui::contract::{Bind, BodyCx, Gap, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
-use craft::ui::display::{Divider, Text};
+use craft::ui::display::{Divider, Elide, Text};
 use craft::ui::layout_components::Row;
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::value_drag::{Slider, SliderScale};
@@ -86,33 +86,46 @@ fn page_in_view(app: &mut WordApp) -> (usize, usize) {
 }
 
 /// The members before the controls: what the document is and where the caret is. Returns the page item's rect.
+/// Secondary readouts carry lower `fit_rank`s so a narrow bar leaves them out before narrowing or cutting the page.
 fn readouts(app: &mut WordApp, ui: &mut Ui) -> egui::Rect {
     let (page, pages) = page_in_view(app);
     let text = crate::i18n::fmt(tl!("Page {page} of {pages}"), &[("page", &page.to_string()), ("pages", &pages.to_string())]);
     // Bound to Go To, which opens its tab: the tooltip ends with Go To's key as this platform writes it
     // ("Go To (Ctrl+Alt+G)", "Go To (⌘⌥G)" on macOS, #3172).
     let page = Button::command(CommandRef::new("edit.goto")).label(text).variant(Variant::GHOST).tooltip(tl!("Go To").to_string()).show(ui);
-    count(app, ui);
+    let _ = Row::new().fit_rank(3).show(ui, |ui, _| count(app, ui));
     if app.session.sel.focus.story != StoryRef::Body && !crate::canvas::in_text_box(app) {
         let label = match crate::canvas::part_kind(app, app.session.sel.focus.story) {
             Some(PartKind::Footnote) => tl!("Editing footnote"),
             Some(PartKind::Endnote) => tl!("Editing endnote"),
             _ => tl!("Editing header/footer"),
         };
-        Text::new(label.to_string()).show(ui);
+        let _ = Row::new().fit_rank(1).show(ui, |ui, _| {
+            Text::new(label.to_string()).elide(Elide::End).show(ui);
+        });
     }
-    language(app, ui);
+    let _ = Row::new().fit_rank(2).show(ui, |ui, _| language(app, ui));
     if app.session.doc.settings.track_changes {
-        Text::new(tl!("Track Changes: On").to_string()).show(ui);
+        let _ = Row::new().fit_rank(1).show(ui, |ui, _| {
+            Text::new(tl!("Track Changes: On").to_string()).elide(Elide::End).show(ui);
+        });
     }
-    missing_fonts(app, ui);
-    if app.session.prefs.overtype && item(ui, tl!("Overtype").to_string(), Some(tl!("Click to switch back to inserting").to_string())).clicked() {
-        let _ = app.run("text.overtype", json!({"value": false}));
+    let missing = non_metric_missing_fonts(app);
+    if !missing.is_empty() {
+        let _ = Row::new().fit_rank(1).show(ui, |ui, _| missing_fonts(ui, &missing));
+    }
+    if app.session.prefs.overtype {
+        let _ = Row::new().fit_rank(1).show(ui, |ui, _| {
+            if item(ui, tl!("Overtype").to_string(), Some(tl!("Click to switch back to inserting").to_string())).clicked() {
+                let _ = app.run("text.overtype", json!({"value": false}));
+            }
+        });
     }
     if let Some(message) = status_bar_message(app) {
         // The whole message is in the tooltip; the bar has room for the beginning of it (#2402).
-        let text = message.text.clone();
-        message.tooltip(text).show(ui);
+        let _ = Row::new().fit_rank(1).show(ui, |ui, _| {
+            message.clone().tooltip(message.text.clone()).show(ui);
+        });
     }
     page.response.rect
 }
@@ -177,12 +190,16 @@ fn language(app: &mut WordApp, ui: &mut Ui) {
     }
 }
 
+/// Non-metric-compatible missing fonts to flag in the status bar.
+fn non_metric_missing_fonts(app: &mut WordApp) -> Vec<wordcraft_engine::cmd::font::MissingFont> {
+    let layout = app.session.layout();
+    app.cached_missing_fonts(&layout).0.iter().filter(|f| !f.metric_compatible).cloned().collect()
+}
+
 /// Fonts the document uses that aren't installed: they're drawn in other fonts, so the text can wrap and
 /// paginate unlike where the document was made.
-fn missing_fonts(app: &mut WordApp, ui: &mut Ui) {
-    let layout = app.session.layout();
-    let missing = app.cached_missing_fonts(&layout).0;
-    let count = missing.iter().filter(|f| !f.metric_compatible).count();
+fn missing_fonts(ui: &mut Ui, missing: &[wordcraft_engine::cmd::font::MissingFont]) {
+    let count = missing.len();
     if count == 0 {
         return;
     }
@@ -197,7 +214,7 @@ fn missing_fonts(app: &mut WordApp, ui: &mut Ui) {
         .show(ui);
     Menu::new(tl!("Missing fonts").to_string()).opened_by(&out.response, Trigger::Click).show(ui, |ui, _| {
         MenuItem::heading(tl!("Not installed — shown as").to_string()).show(ui);
-        for f in missing.iter().filter(|f| !f.metric_compatible).take(SHOWN) {
+        for f in missing.iter().take(SHOWN) {
             MenuItem::heading(format!("{} → {}", f.font, f.shown_as.join(", "))).show(ui);
         }
         if count > SHOWN {

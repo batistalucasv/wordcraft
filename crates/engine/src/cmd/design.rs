@@ -104,7 +104,7 @@ fn set_fonts(s: &mut Session, heading: &str, body: &str) {
             && (f == "Aptos Display" || st.id.starts_with("Heading") || st.id == "Title")
         {
             st.chr.font = Some(heading.into());
-        } else if st.chr.font.is_some() && st.chr.font.as_deref() != Some(heading) {
+        } else if st.chr.font.is_some() {
             st.chr.font = Some(body.into());
         }
     }

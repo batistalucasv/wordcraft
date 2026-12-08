@@ -294,6 +294,11 @@ fn setting_distinct_theme_fonts_keeps_inter_body_and_heading_roles_separate() {
     s.run("design.themeFonts", &json!({"heading": "Source Serif 4", "body": "Source Sans 3"})).unwrap();
     assert_eq!(s.doc.styles.get("Normal").unwrap().chr.font.as_deref(), Some("Source Sans 3"));
     assert_eq!(s.doc.styles.get("Heading1").unwrap().chr.font.as_deref(), Some("Source Serif 4"));
+
+    std::sync::Arc::make_mut(&mut s.doc.styles).get_mut("Normal").unwrap().chr.font = Some("Inter".into());
+    s.run("design.themeFonts", &json!({"heading": "Inter", "body": "Source Sans 3"})).unwrap();
+    assert_eq!(s.doc.styles.get("Normal").unwrap().chr.font.as_deref(), Some("Source Sans 3"));
+    assert_eq!(s.doc.styles.get("Heading1").unwrap().chr.font.as_deref(), Some("Inter"));
 }
 
 #[test]

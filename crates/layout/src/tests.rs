@@ -2093,6 +2093,7 @@ fn a_centre_tab_moved_to_the_next_line_centres_its_text_on_the_stop() {
         let text = format!("{}\tWXYZWXWXYZ1.5", "x".repeat(n));
         let len = text.chars().count();
         let mut d = Document::from_text(&text);
+        Arc::make_mut(&mut d.styles).default_chr.font = Some(WRAP_TEST_FONT.into());
         d.format_paragraphs(&Pos::body(0, 0), &Pos::body(0, 0), &|p| {
             p.tabs = Some(vec![TabStop { pos: 460.0, align: TabAlign::Center, leader: TabLeader::None }]);
         })
@@ -8388,6 +8389,7 @@ fn cell_margins_are_where_cell_text_starts() {
 /// Line count and, per line, how far the text (trailing spaces excluded) reaches.
 fn justified_lines(text: &str, compat_mode: u32, align: Align) -> (usize, Vec<f32>) {
     let mut d = Document::from_text(text);
+    Arc::make_mut(&mut d.styles).default_chr.font = Some(WRAP_TEST_FONT.into());
     d.settings.compat_mode = compat_mode;
     d.format_paragraphs(&Pos::body(0, 0), &Pos::body(0, 0), &|p| p.align = Some(align)).unwrap();
     let l = lay(&d);
@@ -10803,6 +10805,7 @@ fn a_path_after_a_space_wraps_whole() {
     // Down to the width where the path still fits on a line (it no longer does at 425 pt).
     for m in 100..=420 {
         let mut d = Document::from_text(text);
+        Arc::make_mut(&mut d.styles).default_chr.font = Some(WRAP_TEST_FONT.into());
         d.last_section.margin_right = m as f32;
         let lines = body_lines(&lay(&d), text);
         if lines.len() < 2 {
@@ -12612,6 +12615,7 @@ fn long_footnotes_continue_on_the_next_page() {
 /// sentences, with widow control `widow` in the note; the note's id.
 fn long_note_after(body: usize, note: usize, widow: bool) -> (Document, u32) {
     let mut d = Document::from_text(&"Body text line.\n".repeat(body));
+    Arc::make_mut(&mut d.styles).default_chr.font = Some(WRAP_TEST_FONT.into());
     let mut p = wordcraft_doc::Paragraph::with_text(&"A long footnote that runs on. ".repeat(note), Default::default());
     p.props.widow_control = Some(widow);
     p.props.space_after = Some(0.0);
