@@ -243,24 +243,6 @@ fn table_height(t: &Table) -> usize {
 
 /// `b` as blocks nesting at most `room` tables deep: a table that would go deeper is replaced by
 /// its paragraphs (tables in its cells too, document order), as the DOCX reader does.
-/// Whether a fragment will actually end in a table once it is fitted to the destination depth
-/// and its endpoint placeholder (if any) is dropped. Tracked structural paste must derive its
-/// break bounds from these effective blocks, not from the raw clipboard tail.
-fn fragment_ends_with_table_at(frag: &Fragment, pos: &Pos) -> bool {
-    let room = MAX_TABLE_DEPTH.saturating_sub(pos.path.depth());
-    let mut blocks = Vec::with_capacity(frag.blocks.len());
-    for b in frag.blocks.iter().cloned() {
-        fit_tables(b, room, &mut blocks);
-    }
-    if frag.trailing_endpoint_is_placeholder
-        && blocks.len() > 1
-        && matches!(blocks.last(), Some(Block::Para(p)) if p.is_empty())
-    {
-        blocks.pop();
-    }
-    matches!(blocks.last(), Some(Block::Table(_)))
-}
-
 fn fit_tables(b: Block, room: usize, out: &mut Vec<Block>) {
     match b {
         Block::Table(t) if room == 0 => {
@@ -1912,33 +1894,17 @@ impl Document {
     /// start or end of a paragraph does not leave the new break untracked or mark the original
     /// paragraph by mistake.
     pub fn insert_fragment_with_breaks(&mut self, pos: &Pos, frag: &Fragment) -> Result<(Pos, Option<(usize, usize)>)> {
-        let structural = frag.includes_paragraph_boundary
-        && structural_heading(self, &frag.blocks, frag.trailing_endpoint_is_placeholder);
-        let target_len = self.para(pos.story, &pos.path).map_or(0, Paragraph::len);
-        let at_start = pos.off == 0;
-        let at_end = pos.off >= target_len;
-        // A fragment that ends in a table reports the paragraph *after* the table as its caret.
-        // That paragraph can be the destination's original paragraph, so its mark must stay out
-        // of the inserted-break range; only the pasted blocks own new marks.
-        let ends_with_table = fragment_ends_with_table_at(frag, pos);
-        let end = self.insert_fragment(pos, frag)?;
-        let breaks = if structural && self.settings.track_changes && pos.story == end.story && pos.path.parent() == end.path.parent() {
-            let from = if at_start || !at_end { pos.path.last() } else { pos.path.last() + 1 };
-            let to = if ends_with_table {
-                end.path.last()
-            } else if at_start || at_end {
-                end.path.last() + 1
-            } else {
-                end.path.last()
-            };
-            (from <= to).then_some((from, to))
-        } else {
-            None
-        };
-        Ok((end, breaks))
+        self.insert_fragment_with_breaks_and(pos, frag, &mut |doc, blocks| doc.try_add_part(PartKind::TextBox, blocks))
     }
 
     fn insert_fragment_with<F>(&mut self, pos: &Pos, frag: &Fragment, add_part: &mut F) -> Result<Pos>
+    where
+        F: FnMut(&mut Self, Blocks) -> Result<u32>,
+    {
+        self.insert_fragment_with_breaks_and(pos, frag, add_part).map(|(end, _)| end)
+    }
+
+    fn insert_fragment_with_breaks_and<F>(&mut self, pos: &Pos, frag: &Fragment, add_part: &mut F) -> Result<(Pos, Option<(usize, usize)>)>
     where
         F: FnMut(&mut Self, Blocks) -> Result<u32>,
     {
@@ -1951,7 +1917,7 @@ impl Document {
         }
         if blocks.is_empty() {
             frag.box_alloc.take().warn();
-            return Ok(pos.clone());
+            return Ok((pos.clone(), None));
         }
         let Some(dest_para) = self.para_at(pos) else {
             return Err(DocError::BadPath(pos.path.to_string()));
@@ -2006,7 +1972,7 @@ impl Document {
                 target.props.shading = src_shading;
             }
             target.section = sect;
-            return Ok(Pos { off: pos.off + added, ..pos.clone() });
+            return Ok((Pos { off: pos.off + added, ..pos.clone() }, None));
         }
         // Multi-block: split, merge first into left part, last into right part.
         let after = self.split_paragraph(pos)?;
@@ -2070,13 +2036,13 @@ impl Document {
                 r.append(tail);
                 r.props = keep;
                 r.section = sect;
-                Ok(Pos { story: pos.story, path: right, off })
+                Ok((Pos { story: pos.story, path: right, off }, None))
             }
             Some(t @ Block::Table(_)) => {
                 self.insert_block(pos.story, &right, t)?;
-                Ok(Pos { story: pos.story, path: right.with_last(idx + 1), off: 0 })
+                Ok((Pos { story: pos.story, path: right.with_last(idx + 1), off: 0 }, None))
             }
-            None => Ok(Pos { story: pos.story, path: right, off: 0 }),
+            None => Ok((Pos { story: pos.story, path: right, off: 0 }, None)),
         }
     }
 
@@ -2084,7 +2050,7 @@ impl Document {
     /// before or after the destination; in the middle the destination is split and the blocks go
     /// between its two halves. Each half keeps the destination's paragraph style; each pasted
     /// block keeps the source style and outline level.
-    fn insert_heading_fragment(&mut self, pos: &Pos, mut blocks: Vec<Block>, drop_trailing_placeholder: bool) -> Result<Pos> {
+    fn insert_heading_fragment(&mut self, pos: &Pos, mut blocks: Vec<Block>, drop_trailing_placeholder: bool) -> Result<(Pos, Option<(usize, usize)>)> {
         // When the copied range ended at the *next* paragraph's start, `copy_blocks` leaves an
         // empty endpoint block. The paragraph mark is carried by `includes_paragraph_boundary`;
         // inserting that empty block here would add a paragraph the user did not select. A real
@@ -2138,23 +2104,28 @@ impl Document {
                 }
             }
         }
+        // Newly inserted breaks cover only the pasted blocks (plus the split left half in the
+        // middle), excluding the destination's original paragraph/tail at `idx`.
+        let from = if at_start || !at_end { pos.path.last() } else { pos.path.last() + 1 };
+        let breaks = self.settings.track_changes.then_some((from, idx));
         // A table is not a caret position. A structural paste ending in a table returns the
         // start of the paragraph after it, the same as the ordinary multi-block paste.
-        if last_was_table {
+        let end = if last_was_table {
             let after = pos.path.with_last(idx);
             if self.para(story, &after).is_none() {
                 self.insert_block(story, &after, Block::Para(Paragraph::new()))?;
             }
-            Ok(Pos { story, path: after, off: 0 })
+            Pos { story, path: after, off: 0 }
         } else if split_middle && self.settings.track_changes {
             // End at the right half so the caller's inserted-break marking stops before its
             // original mark; its start is the caret just after the pasted paragraph.
-            Ok(Pos { story, path: pos.path.with_last(idx), off: 0 })
+            Pos { story, path: pos.path.with_last(idx), off: 0 }
         } else {
             let path = pos.path.with_last(idx.saturating_sub(1));
             let off = self.para(story, &path).map_or(0, Paragraph::len);
-            Ok(Pos { story, path, off })
-        }
+            Pos { story, path, off }
+        };
+        Ok((end, breaks))
     }
 
     /// Replace every block of a story.

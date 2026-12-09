@@ -1783,3 +1783,69 @@ fn empty_heading_endpoint_does_not_split_an_inline_paste() {
     let right_style = d.para(StoryRef::Body, &Path::top(1)).unwrap().props.style.as_deref();
     assert_ne!(right_style, Some("Heading2"), "the tail keeps the destination style");
 }
+
+/// When `fit_tables` flattens a trailing table holding an empty `Heading2` endpoint, the
+/// fitted fragment is no longer structural; `insert_fragment_with_breaks` must agree with the
+/// fitted insertion path and exclude the destination tail from tracked break bounds.
+#[test]
+fn tracked_flattened_table_with_empty_heading_endpoint_keeps_destination_tail_untracked() {
+    let mut src = doc(&["Body"]);
+    src.insert_block(StoryRef::Body, &Path::top(1), Block::Table(Table::new(1, 1, 100.0))).unwrap();
+    let cell_para = Path(vec![1, 0, 0, 0]);
+    src.para_mut(StoryRef::Body, &cell_para).unwrap().props.style = Some("Heading2".into());
+    let frag = src.copy_range(&Pos::body(0, 0), &Pos { story: StoryRef::Body, path: cell_para, off: 0 });
+    assert!(frag.includes_paragraph_boundary);
+    assert!(frag.trailing_endpoint_is_placeholder);
+
+    // At MAX_TABLE_DEPTH, `fit_tables` flattens the table and turns the copy into an ordinary paste.
+    let mut deep = doc(&["x"]);
+    for _ in 0..MAX_TABLE_DEPTH {
+        let at = deepest(&deep);
+        deep.insert_block(StoryRef::Body, &at, Block::Table(Table::new(1, 1, 100.0))).unwrap();
+    }
+    let target = deepest(&deep);
+    let cell_next = target.with_last(1);
+    deep.insert_text(&Pos { story: StoryRef::Body, path: target.clone(), off: 0 }, "target", &CharProps::default()).unwrap();
+    deep.insert_block(StoryRef::Body, &cell_next, Block::Para(Paragraph::with_text("next", CharProps::default()))).unwrap();
+    deep.settings.track_changes = true;
+    let (end, breaks) = deep.insert_fragment_with_breaks(&Pos { story: StoryRef::Body, path: target.clone(), off: 0 }, &frag).unwrap();
+    assert_eq!(end.path, target.with_last(1), "ordinary paste lands on the destination tail");
+    assert_eq!(breaks, None, "ordinary paste must not report structural breaks covering the tail");
+
+    // At top level the table stays intact, so the paste remains structural and excludes the tail.
+    let mut shallow = doc(&["target", "next"]);
+    shallow.settings.track_changes = true;
+    let (end, breaks) = shallow.insert_fragment_with_breaks(&Pos::body(0, 0), &frag).unwrap();
+    assert_eq!(end.path, Path::top(2));
+    assert_eq!(breaks, Some((0, 2)), "structural table paste excludes the original tail at index 2");
+}
+
+/// When a structural heading-and-table fragment is flattened at `MAX_TABLE_DEPTH`, all flattened
+/// blocks are still newly inserted and covered by the reported break bounds, excluding the tail.
+#[test]
+fn tracked_heading_table_flattened_at_max_depth_reports_all_inserted_paragraphs() {
+    let mut src = doc(&["Heading"]);
+    src.para_mut(StoryRef::Body, &Path::top(0)).unwrap().props.style = Some("Heading2".into());
+    let mut tbl = Table::new(1, 1, 100.0);
+    tbl.rows[0].cells[0].blocks[0] = Arc::new(Block::Para(Paragraph::with_text("cell", CharProps::default())));
+    src.insert_block(StoryRef::Body, &Path::top(1), Block::Table(tbl)).unwrap();
+    let frag = Fragment {
+        blocks: src.body.iter().map(|b| (**b).clone()).collect(),
+        includes_paragraph_boundary: true,
+        ..Default::default()
+    };
+
+    let mut deep = doc(&["x"]);
+    for _ in 0..MAX_TABLE_DEPTH {
+        let at = deepest(&deep);
+        deep.insert_block(StoryRef::Body, &at, Block::Table(Table::new(1, 1, 100.0))).unwrap();
+    }
+    let target = deepest(&deep);
+    deep.insert_text(&Pos { story: StoryRef::Body, path: target.clone(), off: 0 }, "target", &CharProps::default()).unwrap();
+    deep.settings.track_changes = true;
+
+    let (end, breaks) = deep.insert_fragment_with_breaks(&Pos { story: StoryRef::Body, path: target.clone(), off: 0 }, &frag).unwrap();
+    assert_eq!(end.path, target.with_last(1));
+    assert_eq!(breaks, Some((0, 2)), "both the heading and flattened cell paragraph are newly inserted");
+    assert_eq!(deep.para(StoryRef::Body, &target.with_last(2)).unwrap().plain_text(), "target");
+}
