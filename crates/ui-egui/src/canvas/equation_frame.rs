@@ -83,12 +83,21 @@ struct EquationFrameControl<'a> {
     bx: &'a wordcraft_layout::hit::EquationBox,
     /// The screen rect of the argument the caret is in.
     argument: Option<Rect>,
+    /// A selection inside the equation: `(x0, x1)` and optional `(y0, y1)` when inside a nested
+    /// argument (otherwise the full frame height).
+    selection: Option<(f32, f32, Option<(f32, f32)>)>,
     clicked: Option<Pos2>,
 }
 
 impl<'a> EquationFrameControl<'a> {
-    fn new(label: impl Into<Label>, page: &'a PlacedPage, bx: &'a wordcraft_layout::hit::EquationBox, argument: Option<Rect>) -> Self {
-        EquationFrameControl { common: Common::new(), page, bx, argument, clicked: None }.label(label)
+    fn new(
+        label: impl Into<Label>,
+        page: &'a PlacedPage,
+        bx: &'a wordcraft_layout::hit::EquationBox,
+        argument: Option<Rect>,
+        selection: Option<(f32, f32, Option<(f32, f32)>)>,
+    ) -> Self {
+        EquationFrameControl { common: Common::new(), page, bx, argument, selection, clicked: None }.label(label)
     }
 }
 
@@ -162,7 +171,10 @@ impl Component for EquationFrameControl<'_> {
         let style = cx.style;
         let EquationFrame { outline, grip, strip } = equation_frame(self.page, self.bx, &style.sizes);
         let corner = CornerRadius::from(style.radius);
-        if let Some(arg) = self.argument {
+        if let Some((x0, x1, arg_y)) = self.selection {
+            let (y0, y1) = arg_y.unwrap_or((outline.min.y + 1.0, outline.max.y - 1.0));
+            draw.fill(&PaintShape::Rect(Rect::from_min_max(pos2(x0.min(x1), y0), pos2(x0.max(x1), y1)), CornerRadius::ZERO), style.shade);
+        } else if let Some(arg) = self.argument {
             draw.fill(&PaintShape::Rect(arg, CornerRadius::ZERO), style.shade);
         }
         draw.fill(&PaintShape::Rect(strip, CornerRadius::ZERO), style.soft);
@@ -192,7 +204,8 @@ pub(crate) fn show(app: &mut WordApp, ui: &mut Ui, layout: &DocLayout, body: &Pa
     let m = app.session.math.as_ref()?;
     let bx = layout.equation_box(&m.at, app.session.page_hint)?;
     let page = body.pages.iter().find(|p| p.page == bx.page)?;
-    let argument = if m.pos.path.is_empty() {
+    let selection_span = app.session.math_selection();
+    let argument = if selection_span.is_some() || m.pos.path.is_empty() {
         None
     } else {
         bx.math.arg_extent(&m.pos.path).map(|(x0, x1, up, down)| {
@@ -200,7 +213,17 @@ pub(crate) fn show(app: &mut WordApp, ui: &mut Ui, layout: &DocLayout, body: &Pa
             Rect::from_two_pos(at(bx.x + x0, bx.base - up), at(bx.x + x1, bx.base + down))
         })
     };
-    EquationFrameControl::new(tl!("Equation frame").to_string(), page, &bx, argument).show_at(ui, body.rect).clicked
+    let selection = selection_span.as_ref().and_then(|sp| {
+        let (a, b) = (bx.math.slot(&sp.path, sp.start)?, bx.math.slot(&sp.path, sp.end)?);
+        let at = |x: f32, y: f32| page.to_screen(Point::new(f64::from(x), f64::from(y)));
+        let x0 = at(bx.x + a.x, bx.base).x;
+        let x1 = at(bx.x + b.x, bx.base).x;
+        let arg_y = (!sp.path.is_empty()).then(|| bx.math.arg_extent(&sp.path)).flatten().map(|(_, _, up, down)| {
+            (at(bx.x, bx.base - up).y, at(bx.x, bx.base + down).y)
+        });
+        Some((x0, x1, arg_y))
+    });
+    EquationFrameControl::new(tl!("Equation frame").to_string(), page, &bx, argument, selection).show_at(ui, body.rect).clicked
 }
 
 /// What a row of the equation menu does.

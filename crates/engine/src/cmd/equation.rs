@@ -271,6 +271,17 @@ pub(crate) fn delete_selected(s: &mut Session) -> Result<Option<EquationEffect>,
     Ok(Some(effect))
 }
 
+/// The selection inside the equation being edited as a clipboard fragment: an equation of its own.
+pub(crate) fn selected_fragment(s: &Session) -> Option<wordcraft_doc::edit::Fragment> {
+    let (m, span) = selected(s)?;
+    let nodes = me::span_nodes(&nodes_of(s, &m.at)?, &span);
+    let props = s.doc.para_at(&m.at).map(|p| p.props_of_char(m.at.off).clone()).unwrap_or_default();
+    let mut d = wordcraft_doc::Document::from_text("");
+    let obj = InlineObject::Equation { linear: to_linear(&nodes), display: false, math: Math { nodes, ..Default::default() } };
+    let end = d.insert_object(&Pos::body(0, 0), obj, &props).ok()?;
+    Some(d.copy_range(&Pos::body(0, 0), &end))
+}
+
 /// All the text of an equation's runs (its linear form while shown linear).
 fn plain(nodes: &[MNode]) -> String {
     let mut s = String::new();

@@ -58,6 +58,7 @@ struct TypingFace {
 /// without a caret on a placed page.
 fn place(app: &WordApp, doc: &DocLayout, pages: &[PlacedPage]) -> Option<Placement> {
     if let Some(m) = app.session.math.clone()
+        && app.session.math_selection().is_none()
         && let Some(bx) = doc.equation_box(&m.at, app.session.page_hint)
         && let Some(pr) = pages.iter().find(|p| p.page == bx.page)
         && let Some(slot) = bx.math.slot(&m.pos.path, m.pos.off)
@@ -77,6 +78,9 @@ fn place(app: &WordApp, doc: &DocLayout, pages: &[PlacedPage]) -> Option<Placeme
             collapsed: true,
             typing: None,
         });
+    }
+    if app.session.math_selection().is_some() {
+        return None;
     }
     let sel = preview_sel(app).unwrap_or(&app.session.sel);
     let c = doc.caret_on(&sel.focus, app.session.page_hint)?;

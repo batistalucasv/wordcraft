@@ -1078,3 +1078,29 @@ fn typing_or_deleting_replaces_the_selection() {
     s.run("equation.insertStructure", &json!({"linear": "√⬚"})).unwrap();
     assert!(linear(&s).starts_with('√'), "{}", linear(&s));
 }
+
+/// Copy and Cut take the selected part as an equation of its own, keeping outer run formatting.
+#[test]
+fn copy_and_cut_take_the_selected_part() {
+    let mut s = session();
+    s.run("format.color", &json!({"color": "C00000"})).unwrap();
+    s.run("format.size", &json!({"size": 18.0})).unwrap();
+    s.run("insert.equation", &json!({"linear": "x=(a+b)/c+1"})).unwrap();
+    s.run("equation.edit", &json!({"pos": MathPos::new(vec![(1, 0)], 0)})).unwrap();
+    s.run("equation.edit", &json!({"pos": MathPos::new(vec![(1, 0)], 3), "extend": true})).unwrap();
+    assert!(s.run("edit.copy", &json!({})).unwrap()["mathml"].as_str().is_some_and(|m| m.contains("<mi>a</mi>")));
+    let copied = s.clipboard.as_ref().expect("clipboard fragment");
+    assert_eq!(copied.sole_equation().map(|(l, _)| l.to_string()), Some("a+b".to_string()));
+    let source_props = s.doc.body[0].as_para().unwrap().props_of_char(0).clone();
+    assert!(source_props.color.is_some());
+    assert_eq!(source_props.size, Some(18.0));
+    let copied_props = copied.to_document().body[0].as_para().unwrap().props_of_char(0).clone();
+    assert_eq!(copied_props.color, source_props.color);
+    assert_eq!(copied_props.size, Some(18.0));
+    assert!(s.math.is_some(), "copying stays in the equation");
+    s.run("edit.cut", &json!({})).unwrap();
+    // The numerator is left empty (its placeholder shows).
+    assert_eq!(linear(&s), "x=()/c+1");
+    // Nothing selected: Cut is unavailable, as with a text caret.
+    assert!(s.run("edit.cut", &json!({})).is_err());
+}

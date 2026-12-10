@@ -128,6 +128,19 @@ impl<'a> PageTextTool<'a> {
         let Some((page, x, y)) = page_of(self.body.pages, p) else { return };
         let story = self.app.session.sel.focus.story;
         let app = &mut *self.app;
+        if app.canvas.math_drag {
+            if let Some(m) = app.session.math.clone()
+                && let Some(bx) = layout.equation_box(&m.at, app.session.page_hint)
+                && bx.page == page
+                && let Some(slot) = bx.math.hit(x - bx.x, bx.base - y)
+                && (slot.path != m.pos.path || slot.off != m.pos.off)
+            {
+                let pos = wordcraft_doc::math_edit::MathPos::new(slot.path.clone(), slot.off);
+                let _ = app.session.run("equation.edit", &json!({"pos": serde_json::to_value(&pos).unwrap_or_default(), "extend": true}));
+                app.canvas.glide.restart(craft::platform::clock::monotonic_ms());
+            }
+            return;
+        }
         if let Some((from, last)) = app.canvas.column_drag {
             if last != (page, x, y) {
                 app.canvas.column_drag = Some((from, (page, x, y)));
@@ -247,9 +260,7 @@ impl CanvasTool for PageTextTool<'_> {
         if let Some(g) = self.app.canvas.object_gesture.take() {
             // `false`: a click on the text under a Behind Text object, finished as a text click below.
             if g.release(self.app, &layout, self.body, pointer, cx) {
-                self.app.canvas.dragging = false;
-                self.app.canvas.column_drag = None;
-                self.app.canvas.unit_drag = None;
+                self.app.canvas.cancel_text_drag();
                 return;
             }
         }
@@ -257,16 +268,12 @@ impl CanvasTool for PageTextTool<'_> {
             let story = self.app.session.sel.focus.story;
             let pp = PagePointer { layout: &layout, page, x, y, story, clicks };
             let completed = handle_completed_click(self.app, &pp);
-            self.app.canvas.dragging = false;
-            self.app.canvas.column_drag = None;
-            self.app.canvas.unit_drag = None;
+            self.app.canvas.cancel_text_drag();
             if completed {
                 return;
             }
         }
-        self.app.canvas.dragging = false;
-        self.app.canvas.column_drag = None;
-        self.app.canvas.unit_drag = None;
+        self.app.canvas.cancel_text_drag();
         apply_format_painter(self.app);
     }
 
@@ -282,9 +289,7 @@ impl CanvasTool for PageTextTool<'_> {
         if let Some(g) = self.app.canvas.object_gesture.take() {
             g.cancel(self.app);
         }
-        self.app.canvas.dragging = false;
-        self.app.canvas.column_drag = None;
-        self.app.canvas.unit_drag = None;
+        self.app.canvas.cancel_text_drag();
     }
 
     fn paint(&self, draw: &Draw<'_>, _cx: &ToolContext<'_>) {
@@ -422,12 +427,16 @@ fn handle_primary_press(
         app.canvas.column_drag = None;
         return true;
     }
-    if !mods.shift
-        && let Some((at, inner)) = layout.equation_hit(page, x, y, story)
+    // A press in an equation puts the caret there and starts a drag that selects part of it;
+    // Shift+click in the equation being edited selects up to the click.
+    if let Some((at, inner)) = layout.equation_hit(page, x, y, story)
+        && (!mods.shift || app.session.math.as_ref().is_some_and(|m| m.at == at))
     {
         app.session.set_selection(wordcraft_engine::Selection::caret(at));
-        let _ = app.run("equation.edit", json!({"pos": serde_json::to_value(&inner).unwrap_or_default()}));
+        let _ = app.run("equation.edit", json!({"pos": serde_json::to_value(&inner).unwrap_or_default(), "extend": mods.shift}));
         app.session.set_page_hint(page);
+        app.canvas.dragging = true;
+        app.canvas.math_drag = true;
         return true;
     }
     if app.session.math.is_some() {

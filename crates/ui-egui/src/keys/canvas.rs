@@ -355,7 +355,7 @@ fn equation_input(app: &mut WordApp, ctx: &egui::Context, pass: &ToolPass, e: &E
                 NavMove::End => "end",
                 _ => return true,
             };
-            let _ = app.run("equation.move", json!({"dir": dir}));
+            let _ = app.run("equation.move", json!({"dir": dir, "extend": m.extend}));
             true
         }
         EditorInput::Tab => {

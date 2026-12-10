@@ -47,6 +47,11 @@ fn has_sel(s: &Session) -> Option<&'static str> {
     if s.sel.is_collapsed() && s.cell_range().is_none() { Some("nothing is selected") } else { None }
 }
 
+/// Text, table cells, or part of the equation being edited, is selected.
+fn has_sel_or_math(s: &Session) -> Option<&'static str> {
+    if super::equation::selected(s).is_some() { None } else { has_sel(s) }
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("edit.undo", "Undo", "Quick Access Toolbar", |s, _| {
@@ -75,8 +80,8 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .key("Mod+Y / Mod+Shift+Z")
         .pure(),
-        CommandSpec::new("edit.cut", "Cut", LINKED_CLIPBOARD_LOCATION, cut).key("Mod+X").when(has_sel),
-        CommandSpec::new("edit.copy", "Copy", LINKED_CLIPBOARD_LOCATION, copy).key("Mod+C / Mod+Insert").pure().when(has_sel),
+        CommandSpec::new("edit.cut", "Cut", LINKED_CLIPBOARD_LOCATION, cut).key("Mod+X").when(has_sel_or_math),
+        CommandSpec::new("edit.copy", "Copy", LINKED_CLIPBOARD_LOCATION, copy).key("Mod+C / Mod+Insert").pure().when(has_sel_or_math),
         // Word's Spike (Ctrl+F3, Ctrl+Shift+F3; ⌘ on the Mac): the AutoText entry "Spike", so Quick
         // Parts and AutoText insert it without emptying it, as in Word.
         CommandSpec::new("edit.spike", "Spike", "Editing", spike).key("Mod+F3").when(has_text_sel),
@@ -198,18 +203,23 @@ fn copy(s: &mut Session, _: &Value) -> CmdResult {
 
 /// Copy, `whole` being the table the selection covers whole, if it does.
 fn copy_with(s: &mut Session, whole: Option<&Path>) -> CmdResult {
-    let (a, b) = s.sel.ordered();
-    // Whole table cells selected copy as a table, even empty ones (their selection has no
-    // length): the whole table, or a table of just the selected rows or cells (#1744).
-    let table = match (whole, s.cell_range()) {
-        (Some(tp), _) => s.doc.copy_block(a.story, tp),
-        (None, Some(r)) => s.doc.copy_table_cells(r.story, &r.table, r.rows, r.cols),
-        (None, None) => None,
-    };
-    let f = match table {
-        Some(f) => f,
-        None if a == b => return Ok(json!({"text": ""})),
-        None => s.doc.copy_range(&a, &b),
+    // Part of the equation being edited copies as an equation of its own.
+    let f = if let Some(f) = super::equation::selected_fragment(s) {
+        f
+    } else {
+        let (a, b) = s.sel.ordered();
+        // Whole table cells selected copy as a table, even empty ones (their selection has no
+        // length): the whole table, or a table of just the selected rows or cells (#1744).
+        let table = match (whole, s.cell_range()) {
+            (Some(tp), _) => s.doc.copy_block(a.story, tp),
+            (None, Some(r)) => s.doc.copy_table_cells(r.story, &r.table, r.rows, r.cols),
+            (None, None) => None,
+        };
+        match table {
+            Some(f) => f,
+            None if a == b => return Ok(json!({"text": ""})),
+            None => s.doc.copy_range(&a, &b),
+        }
     };
     let text = f.clipboard_text();
     let r = copy_result(s, f, text)?;
@@ -260,6 +270,9 @@ pub(crate) fn copy_result(s: &mut Session, f: Fragment, text: String) -> CmdResu
 fn cut(s: &mut Session, _: &Value) -> CmdResult {
     let whole = super::table::selected_table(s);
     let r = copy_with(s, whole.as_ref())?;
+    if super::equation::delete_selected(s)?.is_some() {
+        return Ok(r);
+    }
     // A whole table selected: Cut removes the table, as Delete Table does (#1744). With Track
     // Changes on, the cut below marks its text deleted (a tracked cut may become a move).
     if !s.doc.settings.track_changes
