@@ -1020,3 +1020,61 @@ fn paste_formatting_keeps_an_open_equation_open() {
     s.run("edit.pasteText", &json!({"text": "y"})).unwrap();
     assert!(s.math.is_none(), "edit.pasteText closes the open equation");
 }
+
+/// An equation `x=(a+b)/c+1` being edited, the caret at its start.
+fn editing_a_fraction() -> Session {
+    let mut s = session();
+    s.run("insert.equation", &json!({"linear": "x=(a+b)/c+1"})).unwrap();
+    s.run("equation.move", &json!({"dir": "home"})).unwrap();
+    assert_eq!(s.math.as_ref().unwrap().pos, MathPos::new(vec![], 0));
+    s
+}
+
+/// Shift+arrows select inside an equation; moving without Shift ends the selection.
+#[test]
+fn shift_arrows_select_inside_an_equation() {
+    let mut s = editing_a_fraction();
+    s.dirty = false;
+    let undo_steps = s.undo_labels().len();
+    for _ in 0..2 {
+        s.run("equation.move", &json!({"dir": "right", "extend": true})).unwrap();
+    }
+    let r = s.run("equation.move", &json!({"dir": "right", "extend": true})).unwrap();
+    // x, = and then into the numerator: the selection takes the whole fraction.
+    assert_eq!(s.math_selection(), Some(MathSpan { path: vec![], start: 0, end: 3 }), "{r}");
+    assert_eq!(r["selection"]["end"], 3);
+    // Selecting changed nothing and is no edit.
+    assert_eq!(linear(&s), "x=(a+b)/c+1");
+    assert!(!s.dirty && s.undo_labels().len() == undo_steps);
+    // At the end it stops in the equation instead of leaving it.
+    for _ in 0..12 {
+        s.run("equation.move", &json!({"dir": "right", "extend": true})).unwrap();
+    }
+    assert!(s.math.is_some());
+    assert_eq!(s.math_selection().map(|p| (p.start, p.end)), Some((0, 5)));
+    s.run("equation.move", &json!({"dir": "left"})).unwrap();
+    assert_eq!(s.math_selection(), None);
+}
+
+/// Typing, a structure or Backspace replaces the selection, in one undo step.
+#[test]
+fn typing_or_deleting_replaces_the_selection() {
+    let mut s = editing_a_fraction();
+    let fraction = MathPos::new(vec![(1, 0)], 1);
+    s.run("equation.edit", &json!({"pos": MathPos::new(vec![], 2)})).unwrap();
+    s.run("equation.edit", &json!({"pos": fraction, "extend": true})).unwrap();
+    s.run("equation.type", &json!({"text": "y"})).unwrap();
+    assert_eq!(linear(&s), "x=y+1");
+    assert_eq!(s.math_selection(), None);
+    s.run("edit.undo", &json!({})).unwrap();
+    s.run("equation.edit", &json!({"pos": MathPos::new(vec![], 0)})).unwrap();
+    assert_eq!(linear(&s), "x=(a+b)/c+1");
+    // Backspace takes the selection away, and only it.
+    s.run("equation.move", &json!({"dir": "right", "extend": true})).unwrap();
+    s.run("equation.backspace", &json!({})).unwrap();
+    assert_eq!(linear(&s), "=(a+b)/c+1");
+    // A structure takes the selection's place too.
+    s.run("equation.move", &json!({"dir": "right", "extend": true})).unwrap();
+    s.run("equation.insertStructure", &json!({"linear": "√⬚"})).unwrap();
+    assert!(linear(&s).starts_with('√'), "{}", linear(&s));
+}

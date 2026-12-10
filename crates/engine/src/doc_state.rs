@@ -242,6 +242,8 @@ pub struct MathEdit {
     pub at: Pos,
     /// The caret inside it.
     pub pos: wordcraft_doc::math_edit::MathPos,
+    /// Where a selection inside the equation began (`None` when collapsed).
+    pub anchor: Option<wordcraft_doc::math_edit::MathPos>,
     /// A stable token for this editing session, unique across documents and re-entry.
     pub session: u64,
 }
