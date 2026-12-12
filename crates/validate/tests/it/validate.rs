@@ -4422,6 +4422,22 @@ fn xml_name_chars_in_attribute_reference_are_not_bare_ampersand() {
 }
 
 #[test]
+fn unexpanded_entity_in_attribute_value_leaves_coverage_note() {
+    let mut d = Doc::minimal();
+    for (entity, name, noted) in [(r#"<!ENTITY greet "hi"><!ENTITY alias "&greet;">"#, "alias", true), (r#"<!ENTITY greet "hi">"#, "greet", false)] {
+        d.set(
+            "word/document.xml",
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE w:document [{entity}]><w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:pStyle w:val="&{name};"/></w:pPr></w:p></w:body></w:document>"#
+            ),
+        );
+        let report = validate(&d);
+        assert!(!has(&report, "XML-MALFORMED"), "{entity}: {report:?}");
+        assert_eq!(report.coverage_notes.iter().any(|note| note.contains("was not expanded")), noted, "{entity}: {report:?}");
+    }
+}
+
+#[test]
 fn normal_character_reference_is_not_malformed() {
     let mut d = Doc::minimal();
     d.set_document(r#"<w:p><w:r><w:t>&#65;</w:t></w:r></w:p>"#);

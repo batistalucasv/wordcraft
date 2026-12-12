@@ -5013,6 +5013,15 @@ fn check_attr_general_refs(
                         acc.set_incomplete();
                         entity_refs.unresolved_subset = true;
                     }
+                    // As in text content: a relationships part with modelled content reads the
+                    // expansion itself, so only other parts record the unexamined replacement.
+                    GeneralRefOutcome::UncheckedReplacement if !entity_refs.rels_content_modelled && !entity_refs.unchecked_replacement => {
+                        acc.note(format!(
+                            "{part} uses a named entity reference whose replacement text contains markup or references and was not expanded"
+                        ));
+                        acc.set_incomplete();
+                        entity_refs.unchecked_replacement = true;
+                    }
                     _ => {}
                 }
             }
