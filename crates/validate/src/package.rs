@@ -158,6 +158,9 @@ pub(crate) struct Rel {
     pub role: RelationKind,
     /// Resolved package path for internal targets; `None` for external ones.
     pub target_abs: Option<String>,
+    /// Whether every percent-escape in the resolved target decoded to valid UTF-8, so `target_abs`
+    /// carries no lossy replacement text and may be matched against decoded entry names.
+    pub target_lossless: bool,
     pub external: bool,
 }
 
@@ -1656,7 +1659,8 @@ fn reachability(rels: &[RelsPart], main: Option<&str>) -> HashSet<String> {
 /// an entry name (dangling, reachability, ownership, content type) agree. An entry that matches as
 /// stored always wins; otherwise the first entry in archive order that matches after decoding.
 /// An entry whose name does not decode to valid UTF-8 is never a decoded fallback, so distinct
-/// invalid escapes cannot collapse onto the same lossy replacement text. When entry discovery is
+/// invalid escapes cannot collapse onto the same lossy replacement text; likewise a target whose
+/// escapes did not decode to valid UTF-8 is never rewritten to a decoded fallback. When entry discovery is
 /// incomplete no decoded fallback is chosen: the exact spelling may sit beyond the examined prefix.
 fn align_targets_with_entries(entries: &[Entry], rels: &mut [RelsPart], entries_complete: bool) {
     observation_contract! {
@@ -1679,7 +1683,7 @@ fn align_targets_with_entries(entries: &[Entry], rels: &mut [RelsPart], entries_
             decoded.entry(name.to_ascii_lowercase()).or_insert(e.name.as_str());
         }
     }
-    for target in rels.iter_mut().flat_map(|rp| rp.rels.iter_mut()).filter_map(|r| r.target_abs.as_mut()) {
+    for target in rels.iter_mut().flat_map(|rp| rp.rels.iter_mut()).filter(|r| r.target_lossless).filter_map(|r| r.target_abs.as_mut()) {
         let key = target.to_ascii_lowercase();
         if let (None, Some(stored)) = (exact.get(&key), decoded.get(&key)) {
             *target = (*stored).to_string();
@@ -1691,8 +1695,10 @@ fn align_targets_with_entries(entries: &[Entry], rels: &mut [RelsPart], entries_
 /// following the OPC resolution steps: strip any query/fragment (OPC §§6.3.2, 6.4),
 /// percent-decode each segment, and root-clamp `..` segments (a leading `/` is
 /// package-absolute). Part-name equivalence itself is ASCII case-insensitive (§6.2.2.3) and is
-/// applied by the caller when it looks the result up.
-pub(crate) fn resolve(dir: &str, target: &str) -> String {
+/// applied by the caller when it looks the result up. Also reports whether every decoded segment
+/// was valid UTF-8: the bytes are checked before the lossy conversion, so `false` marks a path that
+/// contains replacement text and must not be matched against decoded entry names.
+pub(crate) fn resolve(dir: &str, target: &str) -> (String, bool) {
     observation_contract! {
         rules: "-";
         collections: "type.Vec*2";
@@ -1702,11 +1708,22 @@ pub(crate) fn resolve(dir: &str, target: &str) -> String {
         package_loss: "independent";
     }
 
+    let mut lossless = true;
+    let mut decode = |seg: &str| {
+        let bytes = percent_decode_bytes(seg);
+        match String::from_utf8(bytes) {
+            Ok(s) => s,
+            Err(e) => {
+                lossless = false;
+                String::from_utf8_lossy(e.as_bytes()).into_owned()
+            }
+        }
+    };
     let target = target.split(['?', '#']).next().unwrap_or(target);
     let mut parts: Vec<String> =
-        if target.starts_with('/') { Vec::new() } else { dir.split('/').filter(|s| !s.is_empty()).map(percent_decode).collect() };
+        if target.starts_with('/') { Vec::new() } else { dir.split('/').filter(|s| !s.is_empty()).map(&mut decode).collect() };
     for seg in target.split('/') {
-        let seg = percent_decode(seg);
+        let seg = decode(seg);
         match seg.as_str() {
             "" | "." => {}
             ".." => {
@@ -1715,21 +1732,7 @@ pub(crate) fn resolve(dir: &str, target: &str) -> String {
             _ => parts.push(seg),
         }
     }
-    parts.join("/")
-}
-
-/// Percent-decode a URI path segment (`%20` → space); invalid escapes are left as written.
-fn percent_decode(s: &str) -> String {
-    observation_contract! {
-        rules: "-";
-        collections: "-";
-        scope: "source-local bounded extraction; no implicit document owner";
-        loss: "source unavailable or malformed; XML event/depth budget; category allocation cap";
-        fallback: "retain proven prefix presence and duplicates; return loss to the caller; no negative membership from an incomplete set";
-        package_loss: "independent";
-    }
-
-    String::from_utf8_lossy(&percent_decode_bytes(s)).into_owned()
+    (parts.join("/"), lossless)
 }
 
 /// Percent-decode a URI path segment to raw bytes; invalid escapes are left as written.
@@ -2239,8 +2242,11 @@ fn parse_rel(dir: &str, e: &BytesStart) -> Option<(Rel, bool)> {
     }
     let complete = !id.is_empty() && !kind.is_empty() && !target.is_empty();
     let external = attr_plain(e, b"TargetMode").is_some_and(|m| m.eq_ignore_ascii_case("External"));
-    let target_abs = (!external).then(|| resolve(dir, &target));
-    Some((Rel { id: id.into(), role: RelationKind::parse(&kind), kind, target_abs, external }, complete))
+    let (target_abs, target_lossless) = match (!external).then(|| resolve(dir, &target)) {
+        Some((abs, lossless)) => (Some(abs), lossless),
+        None => (None, true),
+    };
+    Some((Rel { id: id.into(), role: RelationKind::parse(&kind), kind, target_abs, target_lossless, external }, complete))
 }
 
 /// An unqualified OPC attribute; foreign qualified lookalikes never declare OPC metadata.
@@ -2260,11 +2266,13 @@ mod tests {
 
     fn aligned(names: &[&str], target: &str, entries_complete: bool) -> String {
         let entries: Vec<Entry> = names.iter().map(|n| blank_entry((*n).to_string(), false)).collect();
+        let (target_abs, target_lossless) = resolve("word", target);
         let rel = Rel {
             id: crate::scan::RelId::from("rId1".to_string()),
             kind: String::new(),
             role: RelationKind::Other,
-            target_abs: Some(resolve("word", target)),
+            target_abs: Some(target_abs),
+            target_lossless,
             external: false,
         };
         let mut rels =
@@ -2281,8 +2289,15 @@ mod tests {
 
     #[test]
     fn invalid_utf8_escapes_never_collapse_onto_a_decoded_fallback() {
-        assert_eq!(aligned(&["word/media/a%FF.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png"));
-        assert_eq!(aligned(&["word/media/a%FF.png", "word/media/a%FE.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png"));
+        assert_eq!(aligned(&["word/media/a%FF.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png").0);
+        assert_eq!(aligned(&["word/media/a%FF.png", "word/media/a%FE.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png").0);
         assert_eq!(aligned(&["word/media/caf%C3%A9.png"], "media/caf%C3%A9.png", true), "word/media/caf%C3%A9.png");
+    }
+
+    #[test]
+    fn invalid_target_escapes_never_match_a_decoded_replacement_character() {
+        // `%FF` is lossily decoded to U+FFFD, which `%EF%BF%BD` encodes validly; they are distinct parts.
+        assert_eq!(aligned(&["word/media/a%EF%BF%BD.png"], "media/a%FF.png", true), resolve("word", "media/a%FF.png").0);
+        assert_eq!(aligned(&["word/media/a%EF%BF%BD.png"], "media/a%EF%BF%BD.png", true), "word/media/a%EF%BF%BD.png");
     }
 }
