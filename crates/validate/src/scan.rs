@@ -5040,8 +5040,8 @@ fn attr_ref_body_ok(body: &str) -> bool {
         };
     }
     let mut chars = body.chars();
-    let start_ok = chars.next().is_some_and(|c| c == '_' || c == ':' || c.is_alphabetic());
-    start_ok && chars.all(|c| c == '_' || c == ':' || c == '-' || c == '.' || c.is_alphanumeric() || c == '\u{B7}')
+    let start_ok = chars.next().is_some_and(|c| c == ':' || is_ncname_start_char(c));
+    start_ok && chars.all(|c| c == ':' || is_ncname_char(c))
 }
 
 /// `XML-INVALID-CHAR` for an illegal character reference inside any attribute value.

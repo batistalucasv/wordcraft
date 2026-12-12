@@ -4413,6 +4413,15 @@ fn valid_references_in_attribute_values_are_not_malformed() {
 }
 
 #[test]
+fn xml_name_chars_in_attribute_reference_are_not_bare_ampersand() {
+    // U+203F is an XML NameChar but not Unicode-alphanumeric.
+    let mut d = Doc::minimal();
+    d.set_document("<w:p><w:pPr><w:pStyle w:val=\"&a\u{203F}b;\"/></w:pPr></w:p>");
+    let report = validate(&d);
+    assert!(!report.findings.iter().any(|f| f.message.contains("does not start a valid reference")), "{:?}", report.findings);
+}
+
+#[test]
 fn normal_character_reference_is_not_malformed() {
     let mut d = Doc::minimal();
     d.set_document(r#"<w:p><w:r><w:t>&#65;</w:t></w:r></w:p>"#);
