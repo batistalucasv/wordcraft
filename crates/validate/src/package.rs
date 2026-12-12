@@ -423,7 +423,7 @@ pub(crate) fn load(bytes: &[u8], acc: &mut Acc) -> Option<Package> {
     }
 
     let mut rels = load_rels(&entries, acc);
-    align_targets_with_entries(&entries, &mut rels);
+    align_targets_with_entries(&entries, &mut rels, !entries_truncated && !unknown_unreadable);
 
     // Classify XML parts once (J4) and decode every classified part, whichever its file name, so a
     // supporting or story part with an unconventional name still has its checks run (H5). The
@@ -1655,21 +1655,29 @@ fn reachability(rels: &[RelsPart], main: Option<&str>) -> HashSet<String> {
 /// and is stored undecoded. Rewriting once, here, lets every later comparison of a target against
 /// an entry name (dangling, reachability, ownership, content type) agree. An entry that matches as
 /// stored always wins; otherwise the first entry in archive order that matches after decoding.
-fn align_targets_with_entries(entries: &[Entry], rels: &mut [RelsPart]) {
+/// An entry whose name does not decode to valid UTF-8 is never a decoded fallback, so distinct
+/// invalid escapes cannot collapse onto the same lossy replacement text. When entry discovery is
+/// incomplete no decoded fallback is chosen: the exact spelling may sit beyond the examined prefix.
+fn align_targets_with_entries(entries: &[Entry], rels: &mut [RelsPart], entries_complete: bool) {
     observation_contract! {
         rules: "-";
         collections: "field.rels*1,type.HashMap*2,type.HashSet*2";
         scope: "internal part-name spelling alignment of resolved relationship targets; no absence is concluded";
         loss: "raw entries may be an examined prefix";
-        fallback: "an unmatched target keeps its resolved spelling";
+        fallback: "an unmatched target, or any target while entry discovery is incomplete, keeps its resolved spelling";
         package_loss: "independent";
     }
 
+    if !entries_complete {
+        return;
+    }
     let mut exact: HashSet<String> = HashSet::new();
     let mut decoded: HashMap<String, &str> = HashMap::new();
     for e in entries.iter().filter(|e| !e.is_dir) {
         exact.insert(e.name.to_ascii_lowercase());
-        decoded.entry(percent_decode(&e.name).to_ascii_lowercase()).or_insert(e.name.as_str());
+        if let Ok(name) = String::from_utf8(percent_decode_bytes(&e.name)) {
+            decoded.entry(name.to_ascii_lowercase()).or_insert(e.name.as_str());
+        }
     }
     for target in rels.iter_mut().flat_map(|rp| rp.rels.iter_mut()).filter_map(|r| r.target_abs.as_mut()) {
         let key = target.to_ascii_lowercase();
@@ -1714,7 +1722,21 @@ pub(crate) fn resolve(dir: &str, target: &str) -> String {
 fn percent_decode(s: &str) -> String {
     observation_contract! {
         rules: "-";
-        collections: "type.Vec*1";
+        collections: "-";
+        scope: "source-local bounded extraction; no implicit document owner";
+        loss: "source unavailable or malformed; XML event/depth budget; category allocation cap";
+        fallback: "retain proven prefix presence and duplicates; return loss to the caller; no negative membership from an incomplete set";
+        package_loss: "independent";
+    }
+
+    String::from_utf8_lossy(&percent_decode_bytes(s)).into_owned()
+}
+
+/// Percent-decode a URI path segment to raw bytes; invalid escapes are left as written.
+fn percent_decode_bytes(s: &str) -> Vec<u8> {
+    observation_contract! {
+        rules: "-";
+        collections: "type.Vec*2";
         scope: "source-local bounded extraction; no implicit document owner";
         loss: "source unavailable or malformed; XML event/depth budget; category allocation cap";
         fallback: "retain proven prefix presence and duplicates; return loss to the caller; no negative membership from an incomplete set";
@@ -1735,7 +1757,7 @@ fn percent_decode(s: &str) -> String {
         out.push(b[i]);
         i += 1;
     }
-    String::from_utf8_lossy(&out).into_owned()
+    out
 }
 
 /// Convert an ASCII hexadecimal byte to its numeric nibble value (0..=15).
@@ -2235,4 +2257,32 @@ fn attr_plain(e: &BytesStart, name: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     include!("zip_name_tests.rs");
+
+    fn aligned(names: &[&str], target: &str, entries_complete: bool) -> String {
+        let entries: Vec<Entry> = names.iter().map(|n| blank_entry((*n).to_string(), false)).collect();
+        let rel = Rel {
+            id: crate::scan::RelId::from("rId1".to_string()),
+            kind: String::new(),
+            role: RelationKind::Other,
+            target_abs: Some(resolve("word", target)),
+            external: false,
+        };
+        let mut rels =
+            vec![RelsPart { name: "word/_rels/document.xml.rels".to_string(), rels: vec![rel], incomplete: false, inventory_complete: true }];
+        align_targets_with_entries(&entries, &mut rels, entries_complete);
+        rels[0].rels[0].target_abs.clone().unwrap()
+    }
+
+    #[test]
+    fn decoded_fallback_aligns_only_for_complete_discovery() {
+        assert_eq!(aligned(&["word/media/my%20image.png"], "media/my%20image.png", true), "word/media/my%20image.png");
+        assert_eq!(aligned(&["word/media/my%20image.png"], "media/my%20image.png", false), "word/media/my image.png");
+    }
+
+    #[test]
+    fn invalid_utf8_escapes_never_collapse_onto_a_decoded_fallback() {
+        assert_eq!(aligned(&["word/media/a%FF.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png"));
+        assert_eq!(aligned(&["word/media/a%FF.png", "word/media/a%FE.png"], "media/a%FE.png", true), resolve("word", "media/a%FE.png"));
+        assert_eq!(aligned(&["word/media/caf%C3%A9.png"], "media/caf%C3%A9.png", true), "word/media/caf%C3%A9.png");
+    }
 }
