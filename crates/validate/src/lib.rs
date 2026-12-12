@@ -3891,7 +3891,7 @@ fn check_media(pkg: &Package, xml: &XmlScan, acc: &mut Acc) {
         collections: "access.missing*1,field.bytes*1,field.content_types*1,field.entries*1,type.Vec*6";
         scope: "existing media candidates and signatures; prove non-consumption from drawing-reference coverage or verify alternate raster bytes with the shared bounded decoder";
         loss: "incomplete relationship or reference discovery, unsupported alternate encoding, or decode budget";
-        fallback: "retain the signature Error when neither basis for a Warning is established and explain decoder budget loss, incomplete TIFF directories, or skipped assessment of a recognized encoding";
+        fallback: "retain the signature Error when neither basis for a Warning is established; a decode budget stop, or a recognized encoding the validator cannot decode, is a lost assessment that grades nothing, explains the loss and marks the run incomplete; explain incomplete TIFF directories";
         package_loss: "independent";
     }
 
@@ -3923,15 +3923,26 @@ fn check_media(pkg: &Package, xml: &XmlScan, acc: &mut Acc) {
         } else {
             match detected {
                 Some(format) if !format.caps().read => {
-                    acc.note(format!("MEDIA-MAGIC: {} encoding in {} was not assessed because its decoder is unavailable", format.name(), e.name));
-                    false
+                    // A missing decoder is a lost assessment, like a budget stop: nothing is graded.
+                    acc.note(format!(
+                        "MEDIA-MAGIC: {} encoding in {} was not assessed because its decoder is unavailable, so the signature mismatch was not graded",
+                        format.name(),
+                        e.name
+                    ));
+                    acc.set_incomplete();
+                    continue;
                 }
                 Some(format) => match decode_alternate_image_step(format, bytes, acc.limits.part_bytes, &mut decode_bytes, true) {
                     Ok(AlternateStep::Done(AlternateAssessment::Usable)) => true,
                     Ok(AlternateStep::Done(AlternateAssessment::Unusable)) => false,
                     Ok(AlternateStep::Done(AlternateAssessment::Unassessed)) => {
-                        acc.note(format!("MEDIA-MAGIC: {} encoding in {} was not assessed by the validator", format.name(), e.name));
-                        false
+                        acc.note(format!(
+                            "MEDIA-MAGIC: {} encoding in {} was not assessed by the validator, so the signature mismatch was not graded",
+                            format.name(),
+                            e.name
+                        ));
+                        acc.set_incomplete();
+                        continue;
                     }
                     Ok(AlternateStep::Done(AlternateAssessment::IncompleteTiffDirectory(bound))) => {
                         tiff_directory_incomplete.push(e.name.as_str());
@@ -6501,18 +6512,26 @@ mod budget_tests {
     fn media_magic_distinguishes_decoded_failed_and_unassessed_encodings() {
         let image = codecs::Image::from_u8(10, 10, codecs::ChannelLayout::Rgb, vec![80; 300]).unwrap();
         let tiff = codecs::encode(&image, Format::Tiff, &codecs::EncodeOptions::default()).unwrap();
-        for (bytes, verdict, severity, unassessed) in [
-            (tiff.as_slice(), Verdict::Pass, Severity::Warning, false),
-            (&tiff[..tiff.len() / 2], Verdict::Fail, Severity::Error, false),
-            (b"\xff\x0a".as_slice(), Verdict::Fail, Severity::Error, true),
+        // A decoded or provably failed encoding is graded; an encoding with no decoder is a lost assessment.
+        for (bytes, verdict, severity) in [
+            (tiff.as_slice(), Verdict::Pass, Some(Severity::Warning)),
+            (&tiff[..tiff.len() / 2], Verdict::Fail, Some(Severity::Error)),
+            (b"\xff\x0a".as_slice(), Verdict::Incomplete, None),
         ] {
             let report = validate_bytes(&media_zip(&[("word/media/drawn.png", bytes)], DRAWN, "png"));
             assert_eq!(report.verdict, verdict, "{report:?}");
-            assert_eq!(report.findings.len(), 1, "{report:?}");
-            assert_eq!((report.findings[0].rule, report.findings[0].severity), ("MEDIA-MAGIC", severity));
-            assert_eq!(report.coverage_notes.len(), usize::from(unassessed), "{report:?}");
-            if unassessed {
-                assert!(report.coverage_notes[0].contains("JPEG XL") && report.coverage_notes[0].contains("was not assessed"));
+            match severity {
+                Some(severity) => {
+                    assert_eq!(report.findings.len(), 1, "{report:?}");
+                    assert_eq!((report.findings[0].rule, report.findings[0].severity), ("MEDIA-MAGIC", severity));
+                    assert!(report.coverage_notes.is_empty(), "{report:?}");
+                }
+                None => {
+                    assert!(report.findings.iter().all(|f| f.rule != "MEDIA-MAGIC"), "{report:?}");
+                    assert_eq!(report.coverage_notes.len(), 1, "{report:?}");
+                    let note = &report.coverage_notes[0];
+                    assert!(note.contains("JPEG XL") && note.contains("not assessed") && note.contains("not graded"), "{report:?}");
+                }
             }
         }
     }
@@ -6523,11 +6542,11 @@ mod budget_tests {
             assert_eq!(codecs::detect(bytes), Some(format));
             assert!(format.caps().read);
             let report = validate_bytes(&media_zip(&[("word/media/drawn.png", bytes)], DRAWN, "png"));
-            assert_eq!(report.verdict, Verdict::Fail, "{report:?}");
-            assert_eq!(report.findings.len(), 1);
-            assert_eq!((report.findings[0].rule, report.findings[0].severity), ("MEDIA-MAGIC", Severity::Error));
+            assert_eq!(report.verdict, Verdict::Incomplete, "{report:?}");
+            assert!(report.findings.iter().all(|f| f.rule != "MEDIA-MAGIC"), "{report:?}");
             assert_eq!(report.coverage_notes.len(), 1, "{report:?}");
-            assert!(report.coverage_notes[0].contains(format.name()) && report.coverage_notes[0].contains("was not assessed"));
+            let note = &report.coverage_notes[0];
+            assert!(note.contains(format.name()) && note.contains("not assessed") && note.contains("not graded"), "{report:?}");
         }
     }
 
