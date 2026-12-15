@@ -93,12 +93,42 @@ pub(crate) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, app: &mut WordApp) {
 /// either side of the title's place.
 const TITLE_FIT_GAP: f32 = 16.0;
 
-/// AutoSave and the Quick Access Toolbar, at the start of the bar; returns the rect they took.
+/// The app icon, AutoSave and the Quick Access Toolbar, at the start of the bar; returns the rect they took.
 fn leading(app: &mut WordApp, ui: &mut Ui) -> Option<egui::Rect> {
+    let icon = app_mark(ui);
     let switch = autosave(app, ui);
     // Hidden (#1945): neither the buttons nor the … menu; the title centres as before.
     let toolbar = if app.ui.quick_access_toolbar { quick_access(app, ui) } else { None };
-    super::union([Some(switch), toolbar].into_iter().flatten())
+    super::union([icon, Some(switch), toolbar].into_iter().flatten())
+}
+
+/// The app icon at the start of an integrated title bar, where no OS title bar carries it.
+fn app_mark(ui: &mut Ui) -> Option<egui::Rect> {
+    if !matches!(WindowHost::of(ui.ctx()).frame(), craft::ui::shell::Frame::Integrated(_)) {
+        return None;
+    }
+    let ctx = ui.ctx();
+    let nightly = crate::os_window::identity() == crate::os_window::LaunchIdentity::NightlyV1;
+    let key = egui::Id::unique(("wordcraft.title_bar.app_icon", nightly));
+    let texture = match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        Some(texture) => texture,
+        None => {
+            let bytes: &[u8] = if nightly {
+                include_bytes!("../../../../assets/app-icon/wordcraft-nightly.png")
+            } else {
+                include_bytes!("../../../../assets/app-icon/hicolor/64x64/apps/ai.storyteller.wordcraft.png")
+            };
+            let rgba = wordcraft_geom::picture::decode_memory(bytes).ok()?.to_rgba8();
+            let size = [rgba.width() as usize, rgba.height() as usize];
+            let color = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+            let texture = ctx.load_texture("wordcraft.title_bar.app_icon", color, egui::TextureOptions::LINEAR);
+            ctx.data_mut(|d| d.insert_temp(key, texture.clone()));
+            texture
+        }
+    };
+    let side = Env::of(ui).tokens.tokens().size.icon.md;
+    let resp = ui.add(egui::Image::from_texture((texture.id(), egui::vec2(side, side))).sense(egui::Sense::hover()));
+    Some(resp.rect)
 }
 
 /// The AutoSave switch: off and with the reason as its tooltip when AutoSave can't cover the document (#196,
