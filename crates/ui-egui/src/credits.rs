@@ -6,10 +6,26 @@
 use std::borrow::Cow;
 
 use craft::ui::patterns::form_dialogs::{
-    AboutInfo, AboutLayout, AboutLink, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout, ModelCredit,
+    AboutFact, AboutFeatured, AboutImage, AboutInfo, AboutLayout, AboutLink, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout,
+    ModelCredit,
 };
 
 use crate::language_packs::language_data_tab;
+
+/// The app's mark in the About dialog's side column.
+const APP_ICON_SVG: &[u8] = include_bytes!("../../../assets/app-icon/wordcraft.svg");
+
+const WIKI_URL: &str = "https://craft.wiki/apps/wordcraft/overview/";
+const WIKI_ADDRESS: &str = "craft.wiki";
+const DISCORD_URL: &str = "https://discord.gg/artcraft";
+const DISCORD_ADDRESS: &str = "discord.gg/artcraft";
+const WEBSITE_URL: &str = "https://getartcraft.com/apps/wordcraft";
+const WEBSITE_ADDRESS: &str = "getartcraft.com/apps/wordcraft";
+const SOURCE_URL: &str = "https://github.com/storytold/wordcraft";
+const SOURCE_ADDRESS: &str = "github.com/storytold/wordcraft";
+const REPORT_URL: &str = "https://github.com/storytold/wordcraft/issues";
+const LICENSE: &str = "MIT OR Apache-2.0";
+const COPYRIGHT: &str = "© 2026 ArtCraft Team and the WordCraft contributors";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Contributor {
@@ -101,31 +117,43 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
 
 fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) -> AboutInfo {
     let (name, blurb, version) = about_text(identity, commit);
+    // The Nightly app icon has no SVG of its own, so both channels draw the stable mark.
+    let mark = AboutImage::svg(name.clone(), APP_ICON_SVG);
+    let info = AboutInfo::new(name, blurb, version).mark(mark);
     if identity == crate::os_window::LaunchIdentity::NightlyV1 {
-        return AboutInfo::new(name, blurb, version)
-            .links([
-                AboutLink::new("getartcraft.com/apps/wordcraft".to_string(), "https://getartcraft.com/apps/wordcraft"),
-                AboutLink::new("Join us on Discord: discord.gg/artcraft".to_string(), "https://discord.gg/artcraft"),
-                AboutLink::new("Source code: github.com/storytold/wordcraft".to_string(), "https://github.com/storytold/wordcraft"),
-                // Opens only after a click; nothing is collected or sent automatically.
-                AboutLink::new("Report a problem".to_string(), "https://github.com/storytold/wordcraft/issues"),
+        // English only by design, as the rest of the Nightly About.
+        return info
+            .featured([
+                AboutFeatured::new("Wiki", "Guides and reference", WIKI_ADDRESS, WIKI_URL).icon(crate::icons::id("wikiTile")),
+                AboutFeatured::new("Discord", "Talk with the community", DISCORD_ADDRESS, DISCORD_URL).icon(crate::icons::id("discordPill")),
             ])
-            .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
+            .links([
+                AboutLink::new(WEBSITE_ADDRESS, WEBSITE_URL).term("Website"),
+                AboutLink::new(SOURCE_ADDRESS, SOURCE_URL).term("Source code"),
+                // Opens only after a click; nothing is collected or sent automatically.
+                AboutLink::new("Report a problem", REPORT_URL),
+            ])
+            .facts([AboutFact::new("License", LICENSE), AboutFact::new("Copyright", COPYRIGHT)]);
     }
-    AboutInfo::new(name, blurb, version)
-        .links([
-            AboutLink::new(tl!("getartcraft.com/apps/wordcraft").to_string(), "https://getartcraft.com/apps/wordcraft"),
-            AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
-            AboutLink::new(tl!("Source code: github.com/storytold/wordcraft").to_string(), "https://github.com/storytold/wordcraft"),
-        ])
-        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
+    info.featured([
+        AboutFeatured::new(tl!("Wiki"), tl!("Guides and reference"), tl!("craft.wiki"), WIKI_URL).icon(crate::icons::id("wikiTile")),
+        AboutFeatured::new(tl!("Discord"), tl!("Talk with the community"), tl!("discord.gg/artcraft"), DISCORD_URL)
+            .icon(crate::icons::id("discordPill")),
+    ])
+    .links([
+        AboutLink::new(tl!("getartcraft.com/apps/wordcraft"), WEBSITE_URL).term(tl!("Website")),
+        AboutLink::new(tl!("github.com/storytold/wordcraft"), SOURCE_URL).term(tl!("Source code")),
+    ])
+    .facts([
+        AboutFact::new(tl!("License"), tl!("MIT OR Apache-2.0")),
+        AboutFact::new(tl!("Copyright"), tl!("© 2026 ArtCraft Team and the WordCraft contributors")),
+    ])
 }
 
-/// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name
-/// table of the dialogs opens it for `about`, `contributors`, `models` and `languageData`.
+/// The About dialog opened on `tab`, in the side-navigation layout, with the Language data tab after Models
+/// (`AboutTab::App(0)`). The name table of the dialogs opens it for `about`, `contributors`, `models` and `languageData`.
 pub(crate) fn about(tab: AboutTab) -> HostedAbout {
-    // PLAN: assumed `HostedAbout::layout(self, AboutLayout) -> Self` (look-dialogs-b framework fix)
-    HostedAbout::new(about_info(), credits()).app_tab(language_data_tab()).tab(tab).layout(AboutLayout::Listed)
+    HostedAbout::new(about_info(), credits()).app_tab(language_data_tab()).tab(tab).layout(AboutLayout::Sidebar)
 }
 
 /// A Nightly window's About names its channel, keeps the full feed version and commit, invents
@@ -162,6 +190,20 @@ mod nightly_about_tests {
         let (name, _, _) = super::about_text(LaunchIdentity::Stable, Some(COMMIT));
         assert_eq!(name, "WordCraft");
     }
+
+    #[test]
+    fn both_channels_offer_the_wiki_and_discord_rows_and_the_nightly_keeps_its_report_link() {
+        for identity in [LaunchIdentity::Stable, LaunchIdentity::NightlyV1] {
+            let info = super::about_info_for(identity, Some(COMMIT));
+            let urls: Vec<&str> = info.featured.iter().map(|row| row.url.as_str()).collect();
+            assert_eq!(urls, ["https://craft.wiki/apps/wordcraft/overview/", "https://discord.gg/artcraft"], "{identity:?}: the wiki leads");
+            assert!(info.featured.iter().all(|row| row.icon.is_some()), "{identity:?}: every row has a tile icon");
+            assert!(info.mark.is_some(), "{identity:?}: the side column shows the app icon");
+            let linked = |url: &str| info.links.iter().any(|link| link.url == url);
+            assert!(linked("https://getartcraft.com/apps/wordcraft") && linked("https://github.com/storytold/wordcraft"), "{identity:?}");
+            assert_eq!(info.facts.len(), 2, "{identity:?}: license and copyright");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -188,7 +230,7 @@ mod tests {
         fixture.by_role(Role::TABLE).first().expect("the credits table shows").rect
     }
 
-    /// Verifies that WordCraft's `about(AboutTab::Models)` (`AboutLayout::Listed` with the baked
+    /// Verifies that WordCraft's `about(AboutTab::Models)` (`AboutLayout::Sidebar` with the baked
     /// `MODELS` table) fits within the dialog and refits its `Company` column when narrowed.
     /// The original drag-then-content-change refit check (#5588) belongs in `craft-libs` and is
     /// tracked in `storytold/craft-libs#3372`.

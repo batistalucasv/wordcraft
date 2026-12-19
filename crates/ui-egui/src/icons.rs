@@ -354,6 +354,7 @@ static WORDCRAFT_ICONS_TABLE: &[(&str, &[u8])] = &[
     ("video", include_bytes!("../icons/video.svg")),
     ("watermark", include_bytes!("../icons/watermark.svg")),
     ("webLayout", include_bytes!("../icons/webLayout.svg")),
+    ("wikiTile", include_bytes!("../icons/wikiTile.svg")),
     ("wordArt", include_bytes!("../icons/wordArt.svg")),
     ("wordCount", include_bytes!("../icons/wordCount.svg")),
     ("wrapText", include_bytes!("../icons/wrapText.svg")),

@@ -1,0 +1,1 @@
+- 2026-12-19 · Help › About uses a side-navigation layout: the app icon over the tabs at the start edge, the version with a Copy button, large Wiki and Discord rows, then Website, Source code, License and Copyright rows; the Nightly About keeps its full version, commit and Report a problem link and gains the wiki.
