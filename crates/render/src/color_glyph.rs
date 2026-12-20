@@ -48,6 +48,10 @@ fn cache() -> &'static Mutex<Cache> {
     C.get_or_init(|| Mutex::new(Cache::default()))
 }
 
+pub(crate) fn trim() {
+    crate::lock(cache()).clear();
+}
+
 /// The strike size asked for at `ppem` device pixels per em: the next power of two, so zooming
 /// doesn't decode a bitmap per zoom step, and a strike at least as big as needed is preferred.
 fn ppem_bucket(ppem: f64) -> u32 {
@@ -95,6 +99,14 @@ impl Cache {
         self.order.push_back(key);
         self.map.insert(key, (val, size));
         self.bytes = self.bytes.saturating_add(size);
+    }
+
+    fn clear(&mut self) {
+        self.map.clear();
+        self.map.shrink_to(0);
+        self.order.clear();
+        self.order.shrink_to(0);
+        self.bytes = 0;
     }
 }
 

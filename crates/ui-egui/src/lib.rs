@@ -641,6 +641,8 @@ pub struct WordApp {
     pub(crate) print: print_page::PrintPage,
     /// The target of each open More Colors dialog, by its dialog key.
     pub(crate) more_colors: std::collections::HashMap<String, colors::Target>,
+    /// Whether the viewport was already minimized on the previous frame (edge-triggers idle trimming).
+    pub(crate) was_minimized: bool,
 }
 
 /// Every `.rs` file under `dir`, subdirectories included, in a fixed order: tests that scan the

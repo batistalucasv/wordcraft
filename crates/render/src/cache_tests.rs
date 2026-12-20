@@ -296,3 +296,18 @@ fn one_pass_premultiply_matches_rgba_then_premultiply() {
         }
     }
 }
+
+#[test]
+fn trim_caches_reclaims_dead_and_idle_entries() {
+    let img = image::RgbaImage::from_pixel(8, 8, image::Rgba([12, 34, 56, 255]));
+    let png = wordcraft_geom::picture::encode_format(&image::DynamicImage::ImageRgba8(img), image::ImageFormat::Png).unwrap();
+    let mut d = Document::new();
+    let media = add_named(&mut d, "trim-test.png".into(), png);
+    let rect = wordcraft_geom::Rect::new(0.0, 0.0, 32.0, 32.0);
+    let item = Draw::Image { rect, media, link: None, crop: [0.0; 4], alpha: 1.0, alt: String::new(), fx: Default::default(), decorative: false };
+    let _ = render_items(&d, &[item], rect, 1.0, &RenderOptions::default());
+    drop(d);
+
+    crate::trim_caches(false);
+    crate::trim_caches(true);
+}

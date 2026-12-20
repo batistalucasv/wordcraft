@@ -167,6 +167,24 @@ impl ContextPool {
         drop(drop_it);
     }
 
+    /// Drops idle pooled render contexts to release pixel and scratch buffers.
+    pub(crate) fn trim(&self, drop_primary: bool) {
+        let (dropped_primary, dropped_spares) = {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            let primary = if drop_primary && !state.primary_out {
+                state.primary_peak_pixels = 0;
+                state.primary_small_streak = 0;
+                state.primary.take()
+            } else {
+                None
+            };
+            let spares = std::mem::take(&mut state.spares);
+            (primary, spares)
+        };
+        drop(dropped_primary);
+        drop(dropped_spares);
+    }
+
     /// How many contexts this pool has built.
     #[cfg(test)]
     fn built(&self) -> usize {

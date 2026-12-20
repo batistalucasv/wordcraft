@@ -666,6 +666,7 @@ impl WordApp {
                 return Ok(json!({"quit": true}));
             }
             self.close_shown_document()?;
+            self.trim_closed_caches();
             return Ok(self.ask_before_quit());
         }
         if !self.has_document() {
@@ -682,6 +683,7 @@ impl WordApp {
         if last || !self.windows.native() {
             self.ui.backstage = false;
         }
+        self.trim_closed_caches();
         Ok(json!({"closed": true}))
     }
 

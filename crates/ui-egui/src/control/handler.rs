@@ -215,7 +215,10 @@ fn handle_in(app: &mut WordApp, doc: u64, method: &str, p: &Value) -> Reply {
                     return err(e);
                 }
                 return match app.session.close_document(doc) {
-                    Ok(()) => ok(json!({"closed": true, "id": doc, "documents": app.session.documents()})),
+                    Ok(()) => {
+                        app.trim_closed_caches();
+                        ok(json!({"closed": true, "id": doc, "documents": app.session.documents()}))
+                    }
                     Err(e) => err(e),
                 };
             }
@@ -243,6 +246,7 @@ fn handle_in(app: &mut WordApp, doc: u64, method: &str, p: &Value) -> Reply {
             for req in std::mem::take(&mut app.session.ui_requests) {
                 app.handle_request(&req);
             }
+            app.trim_after_command(id, matches!(r, Ok(Ok(_))));
             app.user_origin = origin;
             if let Ok(Ok(result)) = &r {
                 app.refresh_user_fonts(id, result);

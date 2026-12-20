@@ -67,6 +67,21 @@ impl<T: Clone> MediaCache<T> {
         });
     }
 
+    /// Reclaims decoded media whose source allocations are gone and shrinks the table.
+    fn prune_dead_and_shrink(&mut self) {
+        self.prune_dead();
+        if self.map.capacity() > self.map.len().saturating_mul(4).max(32) {
+            self.map.shrink_to(self.map.len().saturating_mul(2).max(16));
+        }
+    }
+
+    /// Drops every cached entry and releases table capacity.
+    fn clear(&mut self) {
+        self.map.clear();
+        self.map.shrink_to(0);
+        self.bytes = 0;
+    }
+
     /// Stores `val` (about `size` bytes) for `src`, reclaiming dropped sources and evicting
     /// least-recently-used entries incrementally within the entry and byte caps.
     pub(crate) fn insert(&mut self, key: &str, src: &Arc<Vec<u8>>, val: T, size: usize) {
@@ -928,6 +943,31 @@ impl RasterCache {
 fn images() -> &'static Mutex<RasterCache> {
     static C: std::sync::OnceLock<Mutex<RasterCache>> = std::sync::OnceLock::new();
     C.get_or_init(|| Mutex::new(RasterCache::default()))
+}
+
+/// Drops idle or expired decoded raster and vector entries.
+pub(crate) fn trim_caches(aggressive: bool) {
+    {
+        let mut raster = lock(images());
+        if aggressive {
+            raster.levels.clear();
+            raster.decoding.clear();
+            raster.decoding.shrink_to(0);
+        } else {
+            raster.levels.prune_dead_and_shrink();
+            raster.decoding.retain(|_, slot| Arc::strong_count(slot) > 1);
+            let min_cap = raster.decoding.len().saturating_mul(2).max(8);
+            if raster.decoding.capacity() > raster.decoding.len().saturating_mul(4).max(16) {
+                raster.decoding.shrink_to(min_cap);
+            }
+        }
+    }
+    let mut vecs = lock(vectors());
+    if aggressive {
+        vecs.clear();
+    } else {
+        vecs.prune_dead_and_shrink();
+    }
 }
 
 /// Resolves a hit to the requested level; zooming out can use a finer cached pixmap.

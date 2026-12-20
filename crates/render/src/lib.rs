@@ -1530,6 +1530,16 @@ pub fn render_items(doc: &Document, items: &[Draw], area: wordcraft_geom::Rect, 
     Rendered { width: w16 as u32, height: h16 as u32, pixels }
 }
 
+/// Reclaims decoded media, color glyph strikes, and idle `vello_cpu` render contexts.
+/// Pass `aggressive = true` when no document stays open or the window is minimized.
+pub fn trim_caches(aggressive: bool) {
+    media::trim_caches(aggressive);
+    if aggressive {
+        color_glyph::trim();
+    }
+    context_pool::CONTEXTS.trim(aggressive);
+}
+
 #[cfg(test)]
 mod tests;
 
