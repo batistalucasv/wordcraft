@@ -473,4 +473,16 @@ mod tests {
         crate::test_harness::frames(&mut h, 3);
         assert!(text(h.state()).contains("QQ"), "the typing reached the page");
     }
+
+    #[test]
+    fn closing_last_document_clears_idle_page_textures_and_render_caches() {
+        let mut h = harness(app());
+        crate::test_harness::frames(&mut h, 4);
+        assert!(h.state().canvas.canvas_id().is_some());
+        h.state_mut().run("file.close", json!({"force": true})).unwrap();
+        crate::test_harness::frames(&mut h, 2);
+        assert!(!h.state().has_document());
+        assert_eq!(h.state().canvas.resident_pictures, 0);
+        assert!(h.state().canvas.settled_pages.is_empty());
+    }
 }

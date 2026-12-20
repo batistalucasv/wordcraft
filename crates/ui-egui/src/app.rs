@@ -201,6 +201,7 @@ impl WordApp {
             md_source_visit,
             more_colors,
             shared_selection,
+            was_minimized: false,
         }
     }
 
@@ -429,6 +430,31 @@ impl WordApp {
         }
         self.report_dirty();
         self.save_prefs_step(ctx);
+        let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+        if minimized && !self.was_minimized {
+            self.trim_idle_caches(true);
+        }
+        self.was_minimized = minimized;
+    }
+
+    /// Trims render caches after closing a document, shedding everything when no document stays open.
+    pub(crate) fn trim_closed_caches(&mut self) {
+        self.trim_idle_caches(!self.has_document());
+    }
+
+    /// Trims closed-document caches when a `file.closeDocument` command succeeds.
+    pub(crate) fn trim_after_command(&mut self, id: &str, ok: bool) {
+        if id == "file.closeDocument" && ok {
+            self.trim_closed_caches();
+        }
+    }
+
+    /// Reclaims decoded media, render contexts, and optionally canvas page textures when idle.
+    pub(crate) fn trim_idle_caches(&mut self, aggressive: bool) {
+        wordcraft_render::trim_caches(aggressive);
+        if aggressive && let Some(ctx) = self.ctx.clone() {
+            self.canvas.clear_page_textures(&ctx);
+        }
     }
 
     /// A window's own work, with its state in place: print feedback for its document, Zotero,

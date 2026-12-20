@@ -456,6 +456,7 @@ impl WordApp {
             self.recovery_seen = true;
             self.sync_document();
         }
+        self.trim_after_command(id, r.is_ok());
         if let Ok(v) = &r {
             self.note_file_on_disk(id, &params, v);
         }
@@ -782,6 +783,7 @@ impl WordApp {
                 log::warn!("closing document {document}: {e}");
             }
             self.sync_document();
+            self.trim_closed_caches();
             return;
         }
         log::warn!("dropped a request for document {document}, which no window shows: {req}");
