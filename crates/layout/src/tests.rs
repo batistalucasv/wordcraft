@@ -26127,3 +26127,170 @@ fn bare_code_wingdings_bullet_draws_its_square() {
     // own glyph at the private-use code, keeping Word's line height) or not.
     assert_eq!(label.text, "\u{25AA}");
 }
+
+fn assert_layout_matches_cold(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, label: &str) {
+    let incr = layout(doc, cache, opts);
+    let mut cold_cache = LayoutCache::new();
+    let cold = layout(doc, &mut cold_cache, opts);
+    assert_eq!(incr.pages.len(), cold.pages.len(), "{label}: page count");
+    for (pi, (ip, cp)) in incr.pages.iter().zip(cold.pages.iter()).enumerate() {
+        assert_eq!(ip.section, cp.section, "{label} page {pi}: section");
+        assert_eq!(ip.number, cp.number, "{label} page {pi}: number");
+        assert_eq!(ip.first_block, cp.first_block, "{label} page {pi}: first_block");
+        assert_eq!(ip.hf_slot, cp.hf_slot, "{label} page {pi}: hf_slot");
+        assert_eq!(ip.header_story, cp.header_story, "{label} page {pi}: header_story");
+        assert_eq!(ip.footer_story, cp.footer_story, "{label} page {pi}: footer_story");
+        assert!((ip.body.y - cp.body.y).abs() < 1e-4 && (ip.body.h - cp.body.h).abs() < 1e-4, "{label} page {pi}: body {:?} vs {:?}", ip.body, cp.body);
+        assert_eq!(ip.items.len(), cp.items.len(), "{label} page {pi}: items.len()");
+        for (ii, (ia, ib)) in ip.items.iter().zip(cp.items.iter()).enumerate() {
+            assert_eq!(format!("{ia:?}"), format!("{ib:?}"), "{label} page {pi} item {ii}");
+        }
+        assert_eq!(ip.header.len(), cp.header.len(), "{label} page {pi}: header.len()");
+        for (hi, (ha, hb)) in ip.header.iter().zip(cp.header.iter()).enumerate() {
+            assert_eq!(format!("{ha:?}"), format!("{hb:?}"), "{label} page {pi} header {hi}");
+        }
+        assert_eq!(ip.footer.len(), cp.footer.len(), "{label} page {pi}: footer.len()");
+        for (fi, (fa, fb)) in ip.footer.iter().zip(cp.footer.iter()).enumerate() {
+            assert_eq!(format!("{fa:?}"), format!("{fb:?}"), "{label} page {pi} footer {fi}");
+        }
+    }
+    assert_eq!(incr.index, cold.index, "{label}: line index");
+}
+
+#[test]
+fn wave4_incremental_typing_matches_cold_layout_at_start_middle_and_end() {
+    crate::test_fonts();
+    let mut text = String::new();
+    for i in 0..90 {
+        if i > 0 {
+            text.push('\n');
+        }
+        text.push_str(&format!("Paragraph {i}: The quick brown fox jumps over the lazy dog across multiple words for layout testing."));
+    }
+    let mut d = Document::from_text(&text);
+    for idx in [0usize, 18, 36, 54, 72] {
+        let p = d.para_mut(StoryRef::Body, &Path::top(idx)).unwrap();
+        p.props.keep_next = Some(true);
+    }
+    let field = |instr: &str| InlineObject::Field { instr: instr.into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
+    let mut fp = wordcraft_doc::Paragraph::new();
+    fp.insert_object(0, field("PAGE"), &Default::default()).unwrap();
+    let n = fp.len();
+    fp.insert_text(n, " / ", &Default::default()).unwrap();
+    let n = fp.len();
+    fp.insert_object(n, field("NUMPAGES"), &Default::default()).unwrap();
+    let fid = d.add_part(wordcraft_doc::PartKind::Footer, vec![wordcraft_doc::para_block(fp)]);
+    d.last_section.footers.default = Some(fid);
+
+    let mut cache = LayoutCache::new();
+    let mut opts = LayoutOptions::default();
+    let warm = layout(&d, &mut cache, &opts);
+    assert!(warm.pages.len() >= 4, "expected >=4 pages, got {}", warm.pages.len());
+
+    // Simulate active typing at middle block (page ~2-3), then start block, then end block.
+    for (step, (blk, ch)) in [(45usize, "a"), (45, "b"), (45, "c"), (2, "X"), (2, "Y"), (85, "!"), (45, " ")].iter().enumerate() {
+        let off = d.para(StoryRef::Body, &Path::top(*blk)).unwrap().len().min(12);
+        d.insert_text(&Pos::body(*blk, off), ch, &Default::default()).unwrap();
+        let rev = d.para(StoryRef::Body, &Path::top(*blk)).unwrap().rev;
+        opts.typing_word = if *ch == " " { None } else { Some(crate::TypingWord { rev, start: 10, end: 13 }) };
+        assert_layout_matches_cold(&d, &mut cache, &opts, &format!("typing step {step} block {blk}"));
+    }
+}
+
+#[test]
+fn wave4_incremental_split_and_merge_matches_cold_layout() {
+    crate::test_fonts();
+    let mut text = String::new();
+    for i in 0..80 {
+        if i > 0 {
+            text.push('\n');
+        }
+        text.push_str(&format!("Line item {i}: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda."));
+    }
+    let mut d = Document::from_text(&text);
+    let mut cache = LayoutCache::new();
+    let opts = LayoutOptions::default();
+    let _ = layout(&d, &mut cache, &opts);
+
+    // Split a middle paragraph (Enter key -> block count grows -> checkpoint prefix + tail recompute).
+    let split_pos = Pos::body(40, 20);
+    let next_pos = d.split_paragraph(&split_pos).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after split_paragraph");
+
+    // Type inside the newly split paragraph.
+    d.insert_text(&next_pos, "inserted ", &Default::default()).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after typing in split paragraph");
+
+    // Merge back via delete_range across paragraphs (Backspace -> block count shrinks).
+    let end_prev = d.para(StoryRef::Body, &Path::top(40)).unwrap().len();
+    d.delete_range(&Pos::body(40, end_prev), &Pos::body(41, 0)).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after merge paragraphs");
+}
+
+#[test]
+fn wave4_incremental_keep_next_table_and_footnote_matches_cold_layout() {
+    crate::test_fonts();
+    let mut text = String::new();
+    for i in 0..60 {
+        if i > 0 {
+            text.push('\n');
+        }
+        text.push_str(&format!("Body block {i}: structured text with enough words to fill multiple pages cleanly."));
+    }
+    let mut d = Document::from_text(&text);
+    d.insert_block(StoryRef::Body, &Path::top(30), wordcraft_doc::Block::Table(wordcraft_doc::Table::new(3, 2, 200.0))).unwrap();
+    let cell = Path(vec![30, 0, 0, 0]);
+    d.para_mut(StoryRef::Body, &cell).unwrap().insert_text(0, "Cell header", &Default::default()).unwrap();
+    d.para_mut(StoryRef::Body, &Path::top(28)).unwrap().props.keep_next = Some(true);
+    let _fn_id = footnote(&mut d, &Pos::body(50, 5), "Footnote payload text.");
+
+    let mut cache = LayoutCache::new();
+    let opts = LayoutOptions::default();
+    let _ = layout(&d, &mut cache, &opts);
+
+    // Edit before table, then after table before footnote, then after footnote.
+    d.insert_text(&Pos::body(10, 5), "early-", &Default::default()).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "before table");
+
+    d.insert_text(&Pos::body(35, 5), "mid-", &Default::default()).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after table before footnote");
+
+    d.insert_text(&Pos::body(55, 5), "late-", &Default::default()).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after footnote");
+}
+
+#[test]
+fn wave4_incremental_page_count_change_invalidates_totals_and_matches_cold() {
+    crate::test_fonts();
+    let mut text = String::new();
+    for i in 0..45 {
+        if i > 0 {
+            text.push('\n');
+        }
+        text.push_str(&format!("Section paragraph {i}: testing NUMPAGES recomputation when a keystroke adds or removes a page."));
+    }
+    let mut d = Document::from_text(&text);
+    let field = |instr: &str| InlineObject::Field { instr: instr.into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
+    let mut fp = wordcraft_doc::Paragraph::new();
+    fp.insert_object(0, field("NUMPAGES"), &Default::default()).unwrap();
+    let fid = d.add_part(wordcraft_doc::PartKind::Footer, vec![wordcraft_doc::para_block(fp)]);
+    d.last_section.footers.default = Some(fid);
+    let p_last = d.para_mut(StoryRef::Body, &Path::top(44)).unwrap();
+    let n = p_last.len();
+    p_last.insert_object(n, field("NUMPAGES"), &Default::default()).unwrap();
+
+    let mut cache = LayoutCache::new();
+    let opts = LayoutOptions::default();
+    let base = layout(&d, &mut cache, &opts);
+    let base_pages = base.pages.len();
+
+    // Force an extra page break in the middle so total pages increases by 1.
+    d.format_paragraphs(&Pos::body(25, 0), &Pos::body(25, 0), &|p| p.page_break_before = Some(true)).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after adding middle page break");
+    let grown = layout(&d, &mut cache, &opts);
+    assert!(grown.pages.len() > base_pages);
+
+    // Clear it back so page count shrinks.
+    d.format_paragraphs(&Pos::body(25, 0), &Pos::body(25, 0), &|p| p.page_break_before = Some(false)).unwrap();
+    assert_layout_matches_cold(&d, &mut cache, &opts, "after removing middle page break");
+}

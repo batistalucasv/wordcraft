@@ -860,6 +860,23 @@ pub(crate) struct Joint {
 }
 
 impl Joint {
+    /// Where a paragraph whose mark is hidden ends (#3986). Accessors used for layout checkpointing.
+    pub(crate) fn baseline_rel(&self) -> f32 {
+        self.baseline
+    }
+    pub(crate) fn left_val(&self) -> f32 {
+        self.left
+    }
+    pub(crate) fn end_val(&self) -> f32 {
+        self.end
+    }
+    pub(crate) fn room_val(&self) -> f32 {
+        self.room
+    }
+    pub(crate) fn from_raw((next, page, col): (usize, usize, usize), (top, height, baseline, left, end, room): (f32, f32, f32, f32, f32, f32)) -> Self {
+        Joint { next, page, col, top, height, baseline, left, end, room }
+    }
+
     /// After lines `l0..l1` of paragraph layout `pl`, block `block`, the first of them at `y` in
     /// a column whose left edge is at `x`, with `room` under them for its bottom border.
     pub(crate) fn after(pl: &ParaLayout, (l0, l1): (usize, usize), block: usize, (x, y): (f32, f32), room: f32) -> Option<Joint> {

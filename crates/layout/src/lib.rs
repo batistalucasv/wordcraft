@@ -359,7 +359,12 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> 
         && doc.sections().iter().any(|(_, s)| doc.note_options(s, false).num_restart == wordcraft_doc::section::NoteRestart::EachPage);
     let mut note_pages = HashMap::new();
     let mut note_passes = 1;
-    let mut totals = Totals::first_guess(doc.sections().len());
+    let totals_guess = cache
+        .incr
+        .as_ref()
+        .filter(|s| s.env == cache.env)
+        .map_or_else(|| Totals::first_guess(doc.sections().len()), |s| s.totals.clone());
+    let mut totals = if doc.sections().len() == totals_guess.section_len() { totals_guess } else { Totals::first_guess(doc.sections().len()) };
     let mut passes = 0;
     let (mut early, mut rewraps) = (EarlyFloats::new(), 0);
     // Output's `PAGEREF`s in the body, text boxes and notes ([`LayoutOptions::output_page_refs`])

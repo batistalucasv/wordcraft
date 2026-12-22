@@ -1,15 +1,18 @@
+use std::collections::VecDeque;
+
+use super::boxes::Joint;
 use super::ctx::Outlines;
 use super::placed::Placed;
 use super::{
-    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, Page, ParaLayout, Paragraph, SectionProps,
-    StoryRef, ViewMode, fields, styleref,
+    Arc, Block, Blocks, Counters, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, Page, ParaLayout, Paragraph,
+    SectionProps, StoryRef, ViewMode, fields, para, styleref, textbox,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Key {
     pub(crate) rev: u64,
     pub(crate) width: u32,
-    pub(crate) label: Option<String>,
+    pub(crate) label: u64,
     pub(crate) page: Option<(u32, u32, u32, u32, u64, wordcraft_doc::section::NumFormat)>,
     /// The pages a split paragraph's fields are on after its first (`FieldCtx::page_from`).
     pub(crate) page_from: u64,
@@ -44,12 +47,147 @@ pub(crate) struct StylesEnv {
     hash: u64,
 }
 
+pub(crate) type JointBits = (usize, usize, usize, u32, u32, u32, u32, u32, u32);
+
+/// Snapshot of scalar/small [`crate::page::PageBuilder`] state at a clean page-start checkpoint.
+#[derive(Clone, PartialEq)]
+pub(crate) struct PbState {
+    pub(crate) page_format: wordcraft_doc::section::NumFormat,
+    pub(crate) sect_idx: usize,
+    pub(crate) col: usize,
+    pub(crate) y: f32,
+    pub(crate) top: f32,
+    pub(crate) page_top: f32,
+    pub(crate) bottom: f32,
+    pub(crate) number: u32,
+    pub(crate) orig_bottom: f32,
+    pub(crate) prev: Option<(String, bool, f32, bool, bool)>,
+    pub(crate) after_break_mark: bool,
+    pub(crate) prev_at_top: bool,
+    pub(crate) joint_bits: Option<JointBits>,
+    pub(crate) next_starts_page: bool,
+    pub(crate) line_no: u32,
+    pub(crate) para_end_rel: Option<(usize, usize, f32)>,
+    pub(crate) max_y: f32,
+    pub(crate) content_bottom: f32,
+    pub(crate) sect_beneath: bool,
+    pub(crate) beneath: bool,
+    pub(crate) foot_top: f32,
+    pub(crate) leading_floor: f32,
+    pub(crate) noted: bool,
+}
+
+impl PbState {
+    pub(crate) fn pack_joint(j: Option<Joint>) -> Option<JointBits> {
+        j.map(|j| {
+            (
+                j.next,
+                j.page,
+                j.col,
+                j.top.to_bits(),
+                j.height.to_bits(),
+                j.baseline_rel().to_bits(),
+                j.left_val().to_bits(),
+                j.end_val().to_bits(),
+                j.room_val().to_bits(),
+            )
+        })
+    }
+
+    pub(crate) fn unpack_joint(bits: Option<JointBits>) -> Option<Joint> {
+        bits.map(|(next, page, col, top, height, baseline, left, end, room)| {
+            Joint::from_raw(
+                (next, page, col),
+                (f32::from_bits(top), f32::from_bits(height), f32::from_bits(baseline), f32::from_bits(left), f32::from_bits(end), f32::from_bits(room)),
+            )
+        })
+    }
+}
+
+/// Clean page checkpoint saved once per page for incremental prefix jump & suffix resync.
+#[derive(Clone)]
+pub(crate) struct PageCheckpoint {
+    pub(crate) si: usize,
+    pub(crate) block: usize,
+    pub(crate) page_idx: usize,
+    pub(crate) pb_state: PbState,
+    pub(crate) cur_page: Page,
+    pub(crate) cur_behind: usize,
+    pub(crate) cur_front: Vec<std::ops::Range<usize>>,
+    pub(crate) page_items_start: usize,
+    pub(crate) block_marks: Vec<usize>,
+    pub(crate) page_valign: wordcraft_doc::section::PageVAlign,
+    pub(crate) col_lines_first: Option<usize>,
+    pub(crate) cur_page_sig: u64,
+    pub(crate) counters: Counters,
+    pub(crate) eq_count: u32,
+    pub(crate) header_repeats: usize,
+    pub(crate) grid: para::Grid,
+    pub(crate) uses_totals: bool,
+    pub(crate) endnotes: VecDeque<(u32, usize)>,
+}
+
+pub(crate) fn cur_page_sig(
+    pg: &Page,
+    page_items_start: usize,
+    behind: usize,
+    front: &[std::ops::Range<usize>],
+    block_marks: &[usize],
+    col_lines_first: Option<usize>,
+) -> u64 {
+    use std::fmt::Write as _;
+    use std::hash::Hasher as _;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    pg.section.hash(&mut h);
+    pg.number.hash(&mut h);
+    pg.first_block.hash(&mut h);
+    pg.items.len().hash(&mut h);
+    pg.reading.len().hash(&mut h);
+    page_items_start.hash(&mut h);
+    behind.hash(&mut h);
+    front.hash(&mut h);
+    block_marks.hash(&mut h);
+    col_lines_first.hash(&mut h);
+    for it in pg.items.iter().skip(page_items_start) {
+        let _ = write!(HashFmt(&mut h), "{it:?}");
+    }
+    h.finish()
+}
+
+/// Saved headers/footers of a finished page for incremental header/footer reuse.
+#[derive(Clone)]
+pub(crate) struct SavedHf {
+    pub(crate) header: Vec<Placed>,
+    pub(crate) footer: Vec<Placed>,
+    pub(crate) header_story: Option<u32>,
+    pub(crate) footer_story: Option<u32>,
+    pub(crate) hf_slot: super::HfSlot,
+}
+
+/// Full incremental snapshot of the previous clean Print-view `Pass::Done` layout.
+pub(crate) struct IncrSnapshot {
+    pub(crate) env: u64,
+    pub(crate) parts_sig: u64,
+    pub(crate) sections_sig: u64,
+    pub(crate) notes_sig: u64,
+    pub(crate) totals: Totals,
+    pub(crate) chain_pages: Arc<textbox::ChainPages>,
+    pub(crate) doc_flags: (bool, bool, usize, bool),
+    pub(crate) body_sigs: Vec<u64>,
+    pub(crate) checkpoints: Vec<Arc<PageCheckpoint>>,
+    pub(crate) pre_hf_pages: Vec<Arc<Page>>,
+    pub(crate) final_hf: Vec<Arc<SavedHf>>,
+    pub(crate) balanced_from_page: Option<usize>,
+    pub(crate) uses_totals: bool,
+    pub(crate) prev_typing: Option<crate::TypingWord>,
+}
+
 /// Memoised paragraph layouts.
 #[derive(Default)]
 pub struct LayoutCache {
-    pub(crate) paras: HashMap<Key, Arc<ParaLayout>>,
+    pub(crate) paras: HashMap<Key, (u64, Arc<ParaLayout>)>,
     /// Narrowest and widest content of paragraphs measured for table autofit ([`Ctx::para_measured`]).
-    pub(crate) measures: HashMap<Key, (f32, f32)>,
+    pub(crate) measures: HashMap<Key, (u64, (f32, f32))>,
     /// Outlines of pictures' opaque pixels (Tight and Through wrapping), by media key, the
     /// media's bytes (address and length) and crop. Kept from one layout to the next, so each
     /// entry holds a weak reference to its bytes: their allocation isn't freed while the entry is
@@ -57,11 +195,16 @@ pub struct LayoutCache {
     pub(crate) outlines: Outlines,
     pub(crate) env: u64,
     pub(crate) styles_env: Option<StylesEnv>,
-    pub(crate) used: HashSet<Key>,
+    pub(crate) pass_gen: u64,
+    pub(crate) active_entries: usize,
+    pub(crate) last_full_entries: usize,
     /// The STYLEREF style index of the last pass and what it was built from: the body blocks
     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
+    /// Memoised `table_start_need` heights for prefix-pure tables: `(table_sig, avail_bits, prefix, compat, pct_base_bits) -> need`.
+    pub(crate) table_starts: HashMap<(u64, u32, usize, u32, Option<u32>), f32>,
+    pub(crate) incr: Option<IncrSnapshot>,
     pub hits: u64,
     pub misses: u64,
 }
@@ -82,6 +225,10 @@ impl LayoutCache {
         self.outlines.clear();
         self.styles_env = None;
         self.styleref = None;
+        self.table_starts.clear();
+        self.incr = None;
+        self.active_entries = 0;
+        self.last_full_entries = 0;
     }
 
     /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
@@ -99,10 +246,59 @@ impl LayoutCache {
     }
 }
 
+pub(crate) fn block_sig(b: &Arc<Block>) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (Arc::as_ptr(b) as usize).hash(&mut h);
+    match &**b {
+        Block::Para(p) => {
+            1u8.hash(&mut h);
+            p.rev.hash(&mut h);
+            p.section.is_some().hash(&mut h);
+        }
+        Block::Table(t) => {
+            2u8.hash(&mut h);
+            t.rows.len().hash(&mut h);
+            for row in &t.rows {
+                for cell in &row.cells {
+                    cell.blocks.len().hash(&mut h);
+                    for inner in &cell.blocks {
+                        block_sig(inner).hash(&mut h);
+                    }
+                }
+            }
+        }
+    }
+    h.finish()
+}
+
+pub(crate) fn table_sig(t: &wordcraft_doc::Table) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (t as *const wordcraft_doc::Table as usize).hash(&mut h);
+    t.rows.len().hash(&mut h);
+    for row in &t.rows {
+        for cell in &row.cells {
+            cell.blocks.len().hash(&mut h);
+            for inner in &cell.blocks {
+                block_sig(inner).hash(&mut h);
+            }
+        }
+    }
+    h.finish()
+}
+
 pub(crate) fn hash_of<T: Hash>(t: &T) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     t.hash(&mut h);
     h.finish()
+}
+
+pub(crate) struct HashFmt<'a>(pub(crate) &'a mut std::collections::hash_map::DefaultHasher);
+
+impl std::fmt::Write for HashFmt<'_> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.0.write(s.as_bytes());
+        Ok(())
+    }
 }
 
 struct HashWriter<'a>(&'a mut std::collections::hash_map::DefaultHasher);
@@ -252,6 +448,9 @@ impl Totals {
     }
     pub(crate) fn section(&self, si: usize) -> u32 {
         self.sections.get(si).copied().unwrap_or(1)
+    }
+    pub(crate) fn section_len(&self) -> usize {
+        self.sections.len()
     }
 }
 

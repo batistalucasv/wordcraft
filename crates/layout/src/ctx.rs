@@ -1,4 +1,4 @@
-use super::cache::{Key, LayoutCache, Totals, has_page_fields, has_total_fields, hash_of};
+use super::cache::{HashFmt, Key, LayoutCache, Totals, has_page_fields, has_total_fields, hash_of};
 use super::floats::{EarlyFloats, WrapArea};
 use super::headers::HfLinks;
 use super::placed::Placed;
@@ -83,6 +83,8 @@ pub(crate) struct Ctx<'a> {
     /// Items re-placed as repeated table header rows so far, in the whole layout (see
     /// [`MAX_HEADER_ITEMS`]).
     pub(crate) header_repeats: usize,
+    /// Whether any footer story in the document holds a table (guards zero-alloc `anchor_floats` fast path).
+    pub(crate) has_footer_tables: bool,
 }
 
 /// A paragraph going on from the line of the one before, whose mark is hidden (#3986): a copy of
@@ -339,8 +341,12 @@ impl Ctx<'_> {
     ) -> Arc<ParaLayout> {
         let fitted = self.fitted_boxes(p);
         let (key, eq_number) = self.para_key(p, width, table, WrapAreas { exclusions, space_before }, label.as_ref(), &fitted);
-        self.cache.used.insert(key.clone());
-        if let Some(pl) = self.cache.paras.get(&key) {
+        let pass_gen = self.cache.pass_gen;
+        if let Some((used_gen, pl)) = self.cache.paras.get_mut(&key) {
+            if *used_gen != pass_gen {
+                *used_gen = pass_gen;
+                self.cache.active_entries += 1;
+            }
             self.cache.hits += 1;
             return pl.clone();
         }
@@ -360,7 +366,8 @@ impl Ctx<'_> {
                 joined: self.shares_line(p),
             }),
         ));
-        self.cache.paras.insert(key, pl.clone());
+        self.cache.active_entries += 1;
+        self.cache.paras.insert(key, (pass_gen, pl.clone()));
         pl
     }
 
@@ -383,8 +390,12 @@ impl Ctx<'_> {
         if key.typing.is_some() {
             return None;
         }
-        self.cache.used.insert(key.clone());
-        if let Some(pl) = self.cache.paras.get(&key) {
+        let pass_gen = self.cache.pass_gen;
+        if let Some((used_gen, pl)) = self.cache.paras.get_mut(&key) {
+            if *used_gen != pass_gen {
+                *used_gen = pass_gen;
+                self.cache.active_entries += 1;
+            }
             self.cache.hits += 1;
             return Some(pl.clone());
         }
@@ -403,7 +414,8 @@ impl Ctx<'_> {
                 joined: self.shares_line(p),
             }),
         ));
-        self.cache.paras.insert(key, pl.clone());
+        self.cache.active_entries += 1;
+        self.cache.paras.insert(key, (pass_gen, pl.clone()));
         Some(pl)
     }
 
@@ -420,8 +432,12 @@ impl Ctx<'_> {
     ) -> (f32, f32) {
         let fitted = self.fitted_boxes(p);
         let (key, eq_number) = self.para_key(p, width, table, WrapAreas { exclusions: &[], space_before: 0.0 }, label.as_ref(), &fitted);
-        self.cache.used.insert(key.clone());
-        if let Some(m) = self.cache.measures.get(&key) {
+        let pass_gen = self.cache.pass_gen;
+        if let Some((used_gen, m)) = self.cache.measures.get_mut(&key) {
+            if *used_gen != pass_gen {
+                *used_gen = pass_gen;
+                self.cache.active_entries += 1;
+            }
             self.cache.hits += 1;
             return *m;
         }
@@ -441,7 +457,8 @@ impl Ctx<'_> {
                 joined: self.shares_line(p),
             }),
         ));
-        self.cache.measures.insert(key, m);
+        self.cache.active_entries += 1;
+        self.cache.measures.insert(key, (pass_gen, m));
         m
     }
 
@@ -511,18 +528,41 @@ impl Ctx<'_> {
         let key = Key {
             rev: p.rev,
             width: width.to_bits(),
-            label: label.map(|(t, l)| format!("{t}|{}|{}|{:?}|{:?}|{:?}|{:?}", l.indent, l.hanging, l.suffix, l.align, l.tab, l.chr)),
+            label: label.map_or(0, |(t, l)| {
+                use std::fmt::Write as _;
+                use std::hash::Hasher as _;
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                let _ = write!(HashFmt(&mut h), "{t}|{}|{}|{:?}|{:?}|{:?}|{:?}", l.indent, l.hanging, l.suffix, l.align, l.tab, l.chr);
+                h.finish().max(1)
+            }),
             page_from: if page.is_some() && !self.fields.page_from.is_empty() { hash_of(&self.fields.page_from) } else { 0 },
             page,
             table: table.map(|t| self.table_key(t)).unwrap_or(0),
             notes: if p.objects.iter().any(|o| matches!(o, InlineObject::NoteRef { .. })) { self.notes_hash } else { 0 },
-            excl: if exclusions.is_empty() { 0 } else { hash_of(&format!("{exclusions:?}")) },
+            excl: if exclusions.is_empty() {
+                0
+            } else {
+                use std::fmt::Write as _;
+                use std::hash::Hasher as _;
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                let _ = write!(HashFmt(&mut h), "{exclusions:?}");
+                h.finish()
+            },
             space_before: space_before.to_bits(),
             eq: if eq_here > 0 { eq_number } else { 0 },
             read_spacing: if self.opts.view == ViewMode::Read { self.opts.read_line_spacing.map(f32::to_bits) } else { None },
             grid: self.grid.key(),
             fit: self.fit_inline_objects(),
-            fitted: if fitted.is_empty() { 0 } else { hash_of(&format!("{fitted:?}")) },
+            fitted: if fitted.is_empty() {
+                0
+            } else {
+                use std::hash::{Hash as _, Hasher as _};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                for (k, v) in fitted {
+                    (*k, v.to_bits()).hash(&mut h);
+                }
+                h.finish()
+            },
             hide_deleted: self.hide_deleted,
             section_end: p.section.is_some(),
             sref: if self.fields.styleref.is_some() && styleref::has_styleref(p) { self.fields.styleref_key(p) } else { 0 },
@@ -539,7 +579,11 @@ impl Ctx<'_> {
         if let Some((_, h)) = self.table_keys.iter().find(|(c, _)| c == t) {
             return *h;
         }
-        let h = hash_of(&format!("{t:?}"));
+        use std::fmt::Write as _;
+        use std::hash::Hasher as _;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let _ = write!(HashFmt(&mut hasher), "{t:?}");
+        let h = hasher.finish();
         if self.table_keys.len() >= 64 {
             self.table_keys.clear();
         }
@@ -660,6 +704,7 @@ mod tests {
             hf: Arc::new(HfLinks::new(doc.sections())),
             alphas: Default::default(),
             header_repeats: 0,
+            has_footer_tables: false,
         };
 
         ctx.fitted_boxes(&p);

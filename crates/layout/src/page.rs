@@ -1,4 +1,5 @@
 use super::boxes::{BoxInput, Joint, box_rules, layout_box};
+use super::cache::{PageCheckpoint, PbState};
 use super::ctx::{Ctx, with_pin};
 use super::floats::{EarlyFloats, WrapArea};
 use super::notes::{NOTE_SEP, NOTE_SEP_W, NoteBox, NoteSeps, v_span};
@@ -149,7 +150,7 @@ pub(crate) fn page_border_rules(s: &SectionProps) -> Vec<Placed> {
     v
 }
 
-impl PageBuilder<'_> {
+impl<'a> PageBuilder<'a> {
     /// Space footnotes take at the bottom of the page.
     pub(crate) fn notes_h(&self) -> f32 {
         self.stack_h(&self.notes)
@@ -591,6 +592,106 @@ impl PageBuilder<'_> {
     }
     pub(crate) fn page(&mut self) -> Option<&mut Page> {
         self.pages.last_mut()
+    }
+    pub(crate) fn can_checkpoint(&self) -> bool {
+        !self.web
+            && self.col == 0
+            && self.balance.is_none()
+            && self.notes.is_empty()
+            && self.carry.is_empty()
+            && self.mark_floor.is_none()
+            && self.framed.is_empty()
+            && self.float_tables.is_empty()
+            && self.excl.is_empty()
+            && self.col_break_page.is_none()
+            && self.restart_at.is_none()
+            && self.frame_column.is_none()
+            && !self.pages.is_empty()
+    }
+    pub(crate) fn col_lines_first_block(&self) -> Option<usize> {
+        self.column_lines.as_ref().map(|c| c.first_block)
+    }
+    pub(crate) fn snapshot_state(&self, noted: bool) -> PbState {
+        let cur_idx = self.pages.len().saturating_sub(1);
+        PbState {
+            page_format: self.page_format,
+            sect_idx: self.sect_idx,
+            col: self.col,
+            y: self.y,
+            top: self.top,
+            page_top: self.page_top,
+            bottom: self.bottom,
+            number: self.number,
+            orig_bottom: self.orig_bottom,
+            prev: self.prev.clone(),
+            after_break_mark: self.after_break_mark,
+            prev_at_top: self.prev_at_top,
+            joint_bits: PbState::pack_joint(self.joint),
+            next_starts_page: self.next_starts_page,
+            line_no: self.line_no,
+            para_end_rel: self.para_end.map(|(p, c, e)| (cur_idx.saturating_add(1).saturating_sub(p), c, e)),
+            max_y: self.max_y,
+            content_bottom: self.content_bottom,
+            sect_beneath: self.sect_beneath,
+            beneath: self.beneath,
+            foot_top: self.foot_top,
+            leading_floor: self.leading_floor,
+            noted,
+        }
+    }
+    pub(crate) fn restore_checkpoint(&mut self, cp: &PageCheckpoint, sect: &'a SectionProps, pre_hf_pages: &[std::sync::Arc<Page>]) {
+        self.pages = pre_hf_pages.get(..cp.page_idx).unwrap_or_default().iter().map(|p| (**p).clone()).collect();
+        self.behind = vec![0; self.pages.len()];
+        self.front = vec![Vec::new(); self.pages.len()];
+        let st = &cp.pb_state;
+        self.sect = sect;
+        self.cols = sect.column_boxes();
+        self.page_format = st.page_format;
+        self.sect_idx = st.sect_idx;
+        self.col = st.col;
+        self.y = st.y;
+        self.top = st.top;
+        self.page_top = st.page_top;
+        self.bottom = st.bottom;
+        self.number = st.number;
+        self.orig_bottom = st.orig_bottom;
+        self.prev = st.prev.clone();
+        self.after_break_mark = st.after_break_mark;
+        self.prev_at_top = st.prev_at_top;
+        self.joint = PbState::unpack_joint(st.joint_bits);
+        self.next_starts_page = st.next_starts_page;
+        self.line_no = st.line_no;
+        self.para_end = st.para_end_rel.map(|(d, c, e)| (cp.page_idx.saturating_add(1).saturating_sub(d), c, e));
+        self.max_y = st.max_y;
+        self.content_bottom = st.content_bottom;
+        self.sect_beneath = st.sect_beneath;
+        self.beneath = st.beneath;
+        self.foot_top = st.foot_top;
+        self.leading_floor = st.leading_floor;
+        self.restart_at = None;
+        self.col_break_page = None;
+        self.notes.clear();
+        self.carry.clear();
+        self.mark_floor = None;
+        self.framed.clear();
+        self.float_tables.clear();
+        self.excl.clear();
+        self.seeded = 0;
+        self.balance = None;
+        self.relaxed = false;
+        self.column_lines = None;
+        self.frame_column = None;
+        self.page_items_start = cp.page_items_start;
+        self.block_marks = cp.block_marks.clone();
+        self.page_valign = cp.page_valign;
+        self.pages.push(cp.cur_page.clone());
+        self.behind.push(cp.cur_behind);
+        self.front.push(cp.cur_front.clone());
+        if let Some(fb) = cp.col_lines_first {
+            self.open_column_lines(fb);
+        } else {
+            self.column_lines = None;
+        }
     }
 }
 

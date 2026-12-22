@@ -34,7 +34,7 @@ pub(crate) struct Chains {
 }
 
 /// Where the previous pass drew share-sized linked boxes.
-#[derive(Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct ChainPages {
     even: BTreeSet<u32>,
     /// First-page parts first shown by a continuous/next-column section, per box.

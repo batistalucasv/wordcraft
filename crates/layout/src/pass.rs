@@ -1,12 +1,13 @@
 use std::collections::VecDeque;
 
-use super::cache::{LayoutCache, Totals, env_hash, hash_of};
+use super::cache::{IncrSnapshot, LayoutCache, PageCheckpoint, SavedHf, Totals, block_sig, env_hash, hash_of};
 use super::ctx::{Ctx, Pass, with_pct_base};
 use super::fields::{BOOKMARK_NOT_DEFINED, BookmarkPages};
 use super::floats::{EarlyFloats, WrapArea, early_covered, left_out_objects};
 use super::flow::{OutlinePass, place_outline_para, place_para};
 use super::headers::{
-    HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
+    HfLinks, bookmark_names, bookmark_pages, headers_footers_range, headers_footers_refer_to_pages, marks_key, mirror_even_pages_split,
+    section_side,
 };
 use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
 use super::page::{PageBuilder, body_top_for, foot_top_for, item_bottom};
@@ -58,9 +59,12 @@ fn reset_cache(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) {
     if env != cache.env {
         cache.paras.clear();
         cache.measures.clear();
+        cache.table_starts.clear();
+        cache.incr = None;
         cache.env = env;
     }
-    cache.used.clear();
+    cache.pass_gen = cache.pass_gen.wrapping_add(1).max(1);
+    cache.active_entries = 0;
 }
 
 /// The walk state at the start of a pass, with the note references the body shows and the pages
@@ -124,6 +128,10 @@ fn new_ctx<'a>(
         hf: Arc::new(HfLinks::new(doc.sections())),
         alphas: Default::default(),
         header_repeats: 0,
+        has_footer_tables: doc
+            .parts
+            .values()
+            .any(|p| p.kind == wordcraft_doc::PartKind::Footer && p.blocks.iter().any(|b| matches!(&**b, Block::Table(_)))),
     }
 }
 
@@ -477,31 +485,6 @@ fn after_block(ctx: &mut Ctx, block: usize) {
     }
 }
 
-/// Place the blocks from `block` to `last`, balancing the columns of the last page if asked.
-/// Returns the block after them and the text boxes laid out in the balancing attempts thrown away.
-fn place_section_blocks<'p>(
-    ctx: &mut Ctx,
-    pb: &mut PageBuilder<'p>,
-    outline: &Option<OutlinePass>,
-    (mut block, last): (usize, usize),
-    (balance, body_top): (bool, f32),
-) -> (usize, usize) {
-    let mut from = balance.then(|| (block, Snap::take(pb, ctx)));
-    while block <= last && ctx.doc.body.get(block).is_some() {
-        let before = balance.then(|| (pb.pages.len(), Snap::take(pb, ctx)));
-        pb.mark_block();
-        place_block(ctx, pb, outline, block, body_top);
-        if let Some((pages, snap)) = before
-            && pb.pages.len() != pages
-        {
-            from = Some((block, snap));
-        }
-        block += 1;
-    }
-    let discarded = from.map_or(0, |(first, snap)| balance_columns(ctx, pb, (first, block), &snap, body_top));
-    (block, discarded)
-}
-
 /// Endnotes at the end of the section: those referenced so far. Whether there were any.
 fn section_endnotes(
     ctx: &mut Ctx,
@@ -525,31 +508,42 @@ fn section_endnotes(
 /// Finish the pages: vertical alignment, the footnotes still continuing after the last page
 /// (each page takes at least a line of the first note, so this ends; the cap is a backstop), and
 /// the turned pages of vertical sections.
-fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionProps)], web: bool) -> Vec<Page> {
+fn finish_pages(
+    pb: PageBuilder,
+    doc: &Document,
+    sections: &[(usize, &SectionProps)],
+    web: bool,
+    (finish_last, range): (bool, Option<(usize, usize)>),
+) -> Vec<Page> {
     let mut pb = pb;
-    // Each page is aligned once, before its notes go on it: `finish_page` leaves the page
-    // top-aligned after, so a page of continued notes isn't moved down again past the bottom
-    // margin when the next one starts.
-    pb.finish_page();
-    let last_block = doc.body.len().saturating_sub(1);
-    for _ in 0..MAX_NOTE_PAGES {
-        if pb.carry.is_empty() {
-            break;
-        }
-        let top = pb.top;
-        pb.new_page(last_block, top);
+    if finish_last {
         pb.finish_page();
+        let last_block = doc.body.len().saturating_sub(1);
+        for _ in 0..MAX_NOTE_PAGES {
+            if pb.carry.is_empty() {
+                break;
+            }
+            let top = pb.top;
+            pb.new_page(last_block, top);
+            pb.finish_page();
+        }
+        pb.carry.clear();
     }
-    pb.carry.clear();
     pb.raise_front();
     let mut pages = pb.pages;
-    for p in &mut pages {
-        boxes::join_shading(&mut p.items, &mut p.reading);
-    }
-    if !web {
-        for p in &mut pages {
-            if let Some((_, s)) = sections.get(p.section) {
-                vertical::turn_page(p, s.text_direction, s);
+    let (start, end) = match range {
+        Some((s, e)) => (s.min(pages.len()), e.min(pages.len())),
+        None => (0, pages.len()),
+    };
+    if let Some(slice) = pages.get_mut(start..end) {
+        for p in slice.iter_mut() {
+            boxes::join_shading(&mut p.items, &mut p.reading);
+        }
+        if !web {
+            for p in slice.iter_mut() {
+                if let Some((_, s)) = sections.get(p.section) {
+                    vertical::turn_page(p, s.text_direction, s);
+                }
             }
         }
     }
@@ -587,39 +581,78 @@ fn fill_headers_footers(
     pages: &mut [Page],
     sections: &[(usize, &SectionProps)],
     (totals, may_repeat): (&Totals, bool),
-) -> Option<Totals> {
+    reuse: Option<(&[Arc<SavedHf>], usize, Option<usize>)>,
+) -> (Option<Totals>, bool) {
     let found = Totals::of(pages, sections);
     if ctx.uses_totals && may_repeat && found != *totals {
-        return Some(found);
+        return (Some(found), false);
     }
     ctx.track_totals = false;
-    if headers_footers_refer_to_pages(ctx.doc) {
+    let refers = headers_footers_refer_to_pages(ctx.doc);
+    if refers {
         let marks = bookmark_pages(ctx.doc, pages, sections);
         ctx.fields.bookmarks_key = marks_key(Some(&marks));
         ctx.fields.bookmark_pages = Arc::new(marks);
         // The pages are known now: output shows a reference to a missing bookmark as Word does.
         ctx.fields.output = ctx.opts.output_page_refs;
     }
-    headers_footers(ctx, pages, sections, &found);
+    let can_reuse_hf = reuse.is_some()
+        && !refers
+        && found == *totals
+        && !crate::styleref::headers_use_styleref(ctx.doc);
+    let active_range = if can_reuse_hf
+        && let Some((prev_final, prefix_end, tail_start)) = reuse
+        && prev_final.len() == pages.len()
+    {
+        Some((prefix_end, tail_start.unwrap_or(pages.len())))
+    } else {
+        None
+    };
+    headers_footers_range(ctx, pages, sections, &found, active_range);
     if ctx.doc.settings.mirror_margins {
-        mirror_even_pages(pages, sections);
+        mirror_even_pages_split(pages, sections, active_range);
     }
-    None
+    if let (Some((start, end)), Some((prev_final, _, _))) = (active_range, reuse) {
+        for (i, page) in pages.iter_mut().enumerate() {
+            if (i < start || i >= end)
+                && let Some(prev) = prev_final.get(i)
+            {
+                page.header = prev.header.clone();
+                page.footer = prev.footer.clone();
+                page.header_story = prev.header_story;
+                page.footer_story = prev.footer_story;
+                page.hf_slot = prev.hf_slot;
+            }
+        }
+    }
+    (None, active_range.is_some())
 }
 
 /// Evict paragraph layouts that weren't used this pass if the cache accumulated too many stale entries.
-fn evict_unused(cache: &mut LayoutCache) {
-    if cache.paras.len() + cache.measures.len() > cache.used.len() + cache.used.len().clamp(512, 1024) {
-        let used = std::mem::take(&mut cache.used);
-        cache.paras.retain(|k, _| used.contains(k));
-        cache.measures.retain(|k, _| used.contains(k));
-        if cache.paras.capacity() > cache.paras.len().max(512) * 4 {
-            cache.paras.shrink_to(cache.paras.len() * 2);
+fn evict_unused(cache: &mut LayoutCache, used_incr: bool) {
+    if !used_incr {
+        cache.last_full_entries = cache.active_entries;
+        if cache.paras.len() + cache.measures.len() > cache.active_entries + cache.active_entries.clamp(512, 1024) {
+            let pass_gen = cache.pass_gen;
+            cache.paras.retain(|_, (g, _)| *g == pass_gen);
+            cache.measures.retain(|_, (g, _)| *g == pass_gen);
+            if cache.paras.capacity() > cache.paras.len().max(512) * 4 {
+                cache.paras.shrink_to(cache.paras.len() * 2);
+            }
+            if cache.measures.capacity() > cache.measures.len().max(256) * 4 {
+                cache.measures.shrink_to(cache.measures.len() * 2);
+            }
         }
-        if cache.measures.capacity() > cache.measures.len().max(256) * 4 {
-            cache.measures.shrink_to(cache.measures.len() * 2);
+    } else {
+        let cap = cache.last_full_entries + cache.last_full_entries.clamp(512, 1024);
+        if cache.paras.len() + cache.measures.len() > cap {
+            let min_gen = cache.pass_gen.saturating_sub(32);
+            cache.paras.retain(|_, (g, _)| *g >= min_gen);
+            cache.measures.retain(|_, (g, _)| *g >= min_gen);
         }
-        cache.used = used;
+    }
+    if cache.table_starts.len() > 2048 {
+        cache.table_starts.clear();
     }
 }
 
@@ -641,6 +674,331 @@ fn index_lines(pages: &[Page]) -> HashMap<(StoryRef, Path), Vec<(usize, usize)>>
 /// ([`textbox::chain_pages`]). With `may_repeat`, a pass whose body shows totals that turn out different asks to be
 /// done again. Pages start with the wrap areas of the `early` floats; with `may_rewrap`, a pass
 /// that finds others asks to be done again.
+fn doc_parts_sig(doc: &Document) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    doc.parts.len().hash(&mut h);
+    for (id, part) in &doc.parts {
+        id.hash(&mut h);
+        part.kind.hash(&mut h);
+        part.blocks.len().hash(&mut h);
+        for b in &part.blocks {
+            block_sig(b).hash(&mut h);
+        }
+    }
+    for sep in [
+        doc.footnote_separators.separator.as_deref(),
+        doc.footnote_separators.continuation_separator.as_deref(),
+        doc.footnote_separators.continuation_notice.as_deref(),
+    ] {
+        sep.is_some().hash(&mut h);
+        if let Some(blocks) = sep {
+            blocks.len().hash(&mut h);
+            for b in blocks {
+                block_sig(b).hash(&mut h);
+            }
+        }
+    }
+    doc.settings.even_odd_headers.hash(&mut h);
+    doc.settings.mirror_margins.hash(&mut h);
+    doc.settings.sum_paragraph_spacing.hash(&mut h);
+    doc.settings.effective_compat_mode().hash(&mut h);
+    doc.revisions.len().hash(&mut h);
+    doc.core.title.hash(&mut h);
+    doc.core.creator.hash(&mut h);
+    h.finish()
+}
+
+fn sections_list_sig(sections: &[(usize, &SectionProps)]) -> u64 {
+    use std::fmt::Write as _;
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sections.len().hash(&mut h);
+    for (end, sect) in sections {
+        end.hash(&mut h);
+        let _ = write!(super::cache::HashFmt(&mut h), "{sect:?}");
+    }
+    h.finish()
+}
+
+fn diff_body_range(doc: &Document, prev_sigs: &[u64], prev_typing: Option<crate::TypingWord>, cur_typing: Option<crate::TypingWord>) -> (usize, usize, bool) {
+    let min_len = doc.body.len().min(prev_sigs.len());
+    let mut first = (0..min_len).find(|&i| block_sig(&doc.body[i]) != prev_sigs[i]).unwrap_or(min_len);
+    let allow_suffix = doc.body.len() == prev_sigs.len();
+    let mut last = if allow_suffix {
+        (first..min_len).rfind(|&i| block_sig(&doc.body[i]) != prev_sigs[i]).unwrap_or(first.saturating_sub(1))
+    } else {
+        doc.body.len()
+    };
+    if prev_typing != cur_typing {
+        for rev in [prev_typing.map(|t| t.rev), cur_typing.map(|t| t.rev)].into_iter().flatten() {
+            if let Some(idx) = doc.body.iter().position(|b| b.as_para().is_some_and(|p| p.rev == rev)) {
+                first = first.min(idx);
+                if allow_suffix {
+                    last = last.max(idx);
+                }
+            }
+        }
+    }
+    (first, last, allow_suffix)
+}
+
+fn checkpoint_matches(cp: &PageCheckpoint, pb: &PageBuilder, ctx: &Ctx, endnotes: &VecDeque<(u32, usize)>, noted: bool) -> bool {
+    let Some(cur) = pb.pages.last() else { return false };
+    let cur_behind = pb.behind.last().copied().unwrap_or(0);
+    let cur_front = pb.front.last().map(Vec::as_slice).unwrap_or(&[]);
+    let col_first = pb.col_lines_first_block();
+    cp.page_idx == pb.pages.len().saturating_sub(1)
+        && cur.items.len() == cp.cur_page.items.len()
+        && cur.first_block == cp.cur_page.first_block
+        && cp.eq_count == ctx.eq_count
+        && cp.header_repeats == ctx.header_repeats
+        && cp.grid == ctx.grid
+        && cp.page_items_start == pb.page_items_start
+        && cp.page_valign == pb.page_valign
+        && cp.pb_state == pb.snapshot_state(noted)
+        && cp.counters == ctx.counters
+        && cp.endnotes == *endnotes
+        && cp.cur_page_sig == super::cache::cur_page_sig(cur, pb.page_items_start, cur_behind, cur_front, &pb.block_marks, col_first)
+}
+
+fn build_checkpoint(
+    (si, block): (usize, usize),
+    pb: &PageBuilder,
+    ctx: &Ctx,
+    endnotes: &VecDeque<(u32, usize)>,
+    noted: bool,
+    cur_page: &Page,
+) -> Arc<PageCheckpoint> {
+    let cur_behind = pb.behind.last().copied().unwrap_or(0);
+    let cur_front = pb.front.last().cloned().unwrap_or_default();
+    let col_lines_first = pb.col_lines_first_block();
+    let cur_page_sig = super::cache::cur_page_sig(cur_page, pb.page_items_start, cur_behind, &cur_front, &pb.block_marks, col_lines_first);
+    Arc::new(PageCheckpoint {
+        si,
+        block,
+        page_idx: pb.pages.len().saturating_sub(1),
+        pb_state: pb.snapshot_state(noted),
+        cur_page: cur_page.clone(),
+        cur_behind,
+        cur_front,
+        page_items_start: pb.page_items_start,
+        block_marks: pb.block_marks.clone(),
+        page_valign: pb.page_valign,
+        col_lines_first,
+        cur_page_sig,
+        counters: ctx.counters.clone(),
+        eq_count: ctx.eq_count,
+        header_repeats: ctx.header_repeats,
+        grid: ctx.grid,
+        uses_totals: ctx.uses_totals,
+        endnotes: endnotes.clone(),
+    })
+}
+
+fn save_incr_snapshot(
+    ctx: &mut Ctx,
+    sections: &[(usize, &SectionProps)],
+    lay: &DocLayout,
+    prev_incr: Option<&IncrSnapshot>,
+    changed: (bool, usize, usize, bool),
+    sigs: (u64, u64, &Arc<textbox::ChainPages>, (bool, bool, usize, bool)),
+    incr_data: (Vec<Arc<PageCheckpoint>>, Vec<Arc<Page>>, Option<usize>, Option<crate::TypingWord>, bool, (usize, usize)),
+) {
+    let doc = ctx.doc;
+    let (can_use_snap, first_changed, last_changed, allow_suffix) = changed;
+    let (parts_sig, sections_sig, chain_pages, doc_flags) = sigs;
+    let (checkpoints, pre_hf_pages, balanced_from_page, prev_typing, hf_active_reused, (js_s, js_e)) = incr_data;
+    let body_sigs = if can_use_snap
+        && allow_suffix
+        && let Some(old_sigs) = prev_incr.map(|s| &s.body_sigs)
+    {
+        let mut sigs = old_sigs.clone();
+        for i in first_changed..=last_changed.min(doc.body.len().saturating_sub(1)) {
+            if let (Some(slot), Some(b)) = (sigs.get_mut(i), doc.body.get(i)) {
+                *slot = block_sig(b);
+            }
+        }
+        sigs
+    } else {
+        doc.body.iter().map(block_sig).collect()
+    };
+    let final_hf: Vec<Arc<SavedHf>> = lay
+        .pages
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if hf_active_reused
+                && (i < js_s || i >= js_e)
+                && let Some(snap) = prev_incr
+                && let Some(prev) = snap.final_hf.get(i)
+            {
+                Arc::clone(prev)
+            } else {
+                Arc::new(SavedHf {
+                    header: p.header.clone(),
+                    footer: p.footer.clone(),
+                    header_story: p.header_story,
+                    footer_story: p.footer_story,
+                    hf_slot: p.hf_slot,
+                })
+            }
+        })
+        .collect();
+    ctx.cache.incr = Some(IncrSnapshot {
+        env: ctx.cache.env,
+        parts_sig,
+        sections_sig,
+        notes_sig: ctx.notes_hash,
+        totals: Totals::of(&lay.pages, sections),
+        chain_pages: Arc::clone(chain_pages),
+        doc_flags,
+        body_sigs,
+        checkpoints,
+        pre_hf_pages,
+        final_hf,
+        balanced_from_page,
+        uses_totals: ctx.uses_totals,
+        prev_typing,
+    });
+}
+
+fn eval_incr_start(
+    doc: &Document,
+    prev_incr: Option<&IncrSnapshot>,
+    ctx: &Ctx,
+    (eligible, parts_sig, sections_sig, doc_flags): (bool, u64, u64, (bool, bool, usize, bool)),
+    (totals, chain_pages, typing_word): (&Totals, &Arc<textbox::ChainPages>, Option<crate::TypingWord>),
+) -> (bool, usize, usize, bool, Option<usize>) {
+    let can_use_snap = eligible
+        && prev_incr.is_some_and(|s| {
+            s.env == ctx.cache.env
+                && s.parts_sig == parts_sig
+                && s.sections_sig == sections_sig
+                && s.notes_sig == ctx.notes_hash
+                && s.totals == *totals
+                && s.chain_pages == *chain_pages
+                && s.doc_flags == doc_flags
+        });
+    let Some(snap) = prev_incr.filter(|_| can_use_snap) else {
+        return (false, 0, doc.body.len(), false, None);
+    };
+    let (first_changed, last_changed, allow_suffix) = diff_body_range(doc, &snap.body_sigs, snap.prev_typing, typing_word);
+    let start_cp_idx = (first_changed > 0)
+        .then(|| snap.checkpoints.iter().rposition(|cp| cp.block < first_changed))
+        .flatten();
+    (true, first_changed, last_changed, allow_suffix, start_cp_idx)
+}
+
+fn collect_pre_hf_pages(
+    pages: &[Page],
+    prev_incr: Option<&IncrSnapshot>,
+    can_use_snap: bool,
+    (prefix_ok, prefix_pages, reused_tail_start): (bool, usize, Option<usize>),
+) -> Vec<Arc<Page>> {
+    pages
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if can_use_snap
+                && let Some(snap) = prev_incr
+                && ((prefix_ok && i < prefix_pages) || reused_tail_start.is_some_and(|t| i >= t))
+                && let Some(arc_p) = snap.pre_hf_pages.get(i)
+            {
+                Arc::clone(arc_p)
+            } else {
+                Arc::new(p.clone())
+            }
+        })
+        .collect()
+}
+
+fn try_resync_tail(
+    snap: &IncrSnapshot,
+    pb: &mut PageBuilder,
+    ctx: &mut Ctx,
+    checkpoints: &mut Vec<Arc<PageCheckpoint>>,
+    (si, block, noted): (usize, usize, bool),
+    endnotes: &VecDeque<(u32, usize)>,
+) -> Option<usize> {
+    let tail_idx = snap.checkpoints.binary_search_by_key(&(si, block), |c| (c.si, c.block)).ok()?;
+    let cp_tail = snap.checkpoints.get(tail_idx)?;
+    if snap.balanced_from_page.is_some_and(|bp| bp <= cp_tail.page_idx) || !checkpoint_matches(cp_tail, pb, ctx, endnotes, noted) {
+        return None;
+    }
+    let tail_page = cp_tail.page_idx;
+    pb.pages.pop();
+    pb.behind.pop();
+    pb.front.pop();
+    pb.pages.extend(snap.pre_hf_pages.get(tail_page..).unwrap_or_default().iter().map(|p| (**p).clone()));
+    let added = snap.pre_hf_pages.len().saturating_sub(tail_page);
+    pb.behind.extend(std::iter::repeat_n(0, added));
+    pb.front.extend(std::iter::repeat_n(Vec::new(), added));
+    ctx.uses_totals |= snap.uses_totals;
+    checkpoints.extend_from_slice(&snap.checkpoints[tail_idx..]);
+    Some(tail_page)
+}
+
+struct PrefixResume {
+    start_si: usize,
+    block: usize,
+    prefix_pages: usize,
+    prev_turn: TextDirection,
+    noted: bool,
+}
+
+fn restore_incr_prefix<'p>(
+    ctx: &mut Ctx<'_>,
+    pb: &mut PageBuilder<'p>,
+    snap: &IncrSnapshot,
+    cp_idx: usize,
+    (sections, turned, totals, web): (&[(usize, &'p SectionProps)], &'p [Option<SectionProps>], &Totals, bool),
+    (endnotes, checkpoints): (&mut VecDeque<(u32, usize)>, &mut Vec<Arc<PageCheckpoint>>),
+) -> Option<PrefixResume> {
+    let cp = snap.checkpoints.get(cp_idx)?;
+    let (_, raw_sect) = sections.get(cp.si)?;
+    let prev_turn = raw_sect.text_direction;
+    let sect: &SectionProps = match turned.get(cp.si) {
+        Some(Some(t)) => t,
+        _ => raw_sect,
+    };
+    begin_section_state(ctx, pb, (cp.si, sect, raw_sect.page_num_format), totals, web);
+    pb.restore_checkpoint(cp, sect, &snap.pre_hf_pages);
+    ctx.counters = cp.counters.clone();
+    ctx.eq_count = cp.eq_count;
+    ctx.header_repeats = cp.header_repeats;
+    ctx.grid = cp.grid;
+    ctx.uses_totals = cp.uses_totals;
+    ctx.fields.page = pb.number;
+    ctx.fields.page_format = raw_sect.page_num_format;
+    *endnotes = cp.endnotes.clone();
+    checkpoints.extend_from_slice(&snap.checkpoints[..=cp_idx]);
+    Some(PrefixResume {
+        start_si: cp.si,
+        block: cp.block,
+        prefix_pages: cp.page_idx,
+        prev_turn,
+        noted: cp.pb_state.noted,
+    })
+}
+
+fn can_checkpoint_here(
+    pb: &PageBuilder,
+    ctx: &Ctx,
+    (eligible, balance, resumed_cur): (bool, bool, bool),
+    (block, checkpoints): (usize, &[Arc<PageCheckpoint>]),
+) -> bool {
+    eligible
+        && !balance
+        && !(resumed_cur && block == checkpoints.last().map_or(usize::MAX, |c| c.block))
+        && pb.can_checkpoint()
+        && !ctx.floats_above.values().any(Option::is_some)
+}
+
+fn doc_incr_sigs(doc: &Document, sections: &[(usize, &SectionProps)], eligible: bool) -> (u64, u64) {
+    if eligible { (doc_parts_sig(doc), sections_list_sig(sections)) } else { (0, 0) }
+}
+
 pub(crate) fn layout_pass(
     doc: &Document,
     cache: &mut LayoutCache,
@@ -651,6 +1009,7 @@ pub(crate) fn layout_pass(
     (early, may_rewrap): (&EarlyFloats, bool),
 ) -> Pass {
     reset_cache(doc, cache, opts);
+    let prev_incr = cache.incr.take();
     let mut ctx = new_ctx(doc, cache, opts, (note_pages, marks, totals));
     ctx.chains = textbox::Chains::with_pages(Arc::clone(chain_pages));
     let hf = Arc::clone(&ctx.hf);
@@ -665,14 +1024,61 @@ pub(crate) fn layout_pass(
     let sect_ref = web_sect.as_ref().unwrap_or(first_sect);
     let mut pb = new_page_builder(sect_ref, first_sect.page_num_format, early, mode.web, !may_rewrap && !mode.reflow);
     let mut endnotes = endnote_queue(&ctx);
-    // Text boxes laid out in balancing attempts that were thrown away.
     let mut boxes_discarded = 0usize;
     let mut block = 0usize;
     let turned = turned_sections(&mut ctx, sections, mode.web);
     let mut prev_turn = TextDirection::Horizontal;
-    // The section before ended with its endnotes, below its last paragraph.
     let mut noted = false;
-    for (si, (end, sect)) in sections.iter().enumerate() {
+
+    let eligible = !mode.web
+        && !mode.reflow
+        && !opts.comment_balloons
+        && note_pages.is_empty()
+        && marks.is_none()
+        && early.is_empty();
+    let (parts_sig, sections_sig) = doc_incr_sigs(doc, sections, eligible);
+    let doc_flags = (
+        doc.settings.mirror_margins,
+        doc.settings.sum_paragraph_spacing,
+        doc.revisions.len(),
+        doc.settings.track_changes,
+    );
+    let (can_use_snap, first_changed, last_changed, allow_suffix, start_cp_idx) = eval_incr_start(
+        doc,
+        prev_incr.as_ref(),
+        &ctx,
+        (eligible, parts_sig, sections_sig, doc_flags),
+        (totals, chain_pages, opts.typing_word),
+    );
+
+    let mut checkpoints: Vec<Arc<PageCheckpoint>> = Vec::new();
+    let mut start_si = 0usize;
+    let mut prefix_pages = 0usize;
+    let mut resumed_mid_section = false;
+    let mut balanced_from_page: Option<usize> = None;
+    let mut reused_tail_start: Option<usize> = None;
+
+    if let (Some(cp_idx), Some(snap)) = (start_cp_idx, &prev_incr)
+        && let Some(r) = restore_incr_prefix(
+            &mut ctx,
+            &mut pb,
+            snap,
+            cp_idx,
+            (sections, &turned, totals, mode.web),
+            (&mut endnotes, &mut checkpoints),
+        )
+    {
+        prev_turn = r.prev_turn;
+        start_si = r.start_si;
+        block = r.block;
+        prefix_pages = r.prefix_pages;
+        noted = r.noted;
+        resumed_mid_section = true;
+    }
+
+    let resync_min_block = last_changed.saturating_add(2);
+    let mut last_cp_pages = if start_cp_idx.is_some() { pb.pages.len() } else { 0 };
+    for (si, (end, sect)) in sections.iter().enumerate().skip(start_si) {
         let page_format = sect.page_num_format;
         let turn = if mode.reflow { TextDirection::Horizontal } else { sect.text_direction };
         let sect: &SectionProps = match turned.get(si) {
@@ -681,43 +1087,77 @@ pub(crate) fn layout_pass(
             _ => sect,
         };
         let start = if si == 0 { SectionStart::NextPage } else { sect.start };
-        if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
-            // The page the section before ends on is finished with its own margins and footnote
-            // separators, before this section's replace them: the footnotes pending on it
-            // belong to the section whose page it is (#5289).
-            pb.finish_page();
-        }
-        // This section's fields and separators, without the previous section's grid, before its
-        // header and footer room is measured; its own grid once that room is known (#4501).
-        begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
-        let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
-        // Measuring the room took the (reflow) section's own number format; the body keeps the
-        // document section's.
-        ctx.fields.page_format = page_format;
-        apply_section_grid(&mut ctx, &mut pb, sect);
-        let sec = Sec { si, sect, page_format, start, tops };
-        if mode.web && si > 0 {
-            // one long page
-        } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
-            start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
+        let body_top = if resumed_mid_section && si == start_si {
+            pb.page_top
         } else {
-            continue_page(&mut pb, sect, (block, noted));
-        }
+            if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
+                pb.finish_page();
+            }
+            begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
+            let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
+            ctx.fields.page_format = page_format;
+            apply_section_grid(&mut ctx, &mut pb, sect);
+            let sec = Sec { si, sect, page_format, start, tops };
+            if mode.web && si > 0 {
+                // one long page
+            } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
+                start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
+            } else {
+                continue_page(&mut pb, sect, (block, noted));
+            }
+            pb.foot_top = sec.tops.foot;
+            sec.tops.body
+        };
         prev_turn = turn;
-        pb.foot_top = sec.tops.foot;
         let last = (*end).min(doc.body.len().saturating_sub(1));
         let balance = prepare_section_end(&mut pb, sections, (si, mode.web));
-        let (next, discarded) = place_section_blocks(&mut ctx, &mut pb, &outline, (block, last), (balance, sec.tops.body));
-        (block, boxes_discarded) = (next, boxes_discarded + discarded);
+        let mut from = balance.then(|| (block, Snap::take(&mut pb, &ctx)));
+        while block <= last && doc.body.get(block).is_some() {
+            let can_cp = can_checkpoint_here(&pb, &ctx, (eligible, balance, resumed_mid_section && si == start_si), (block, &checkpoints));
+            if can_cp
+                && allow_suffix
+                && block >= resync_min_block
+                && let Some(snap) = &prev_incr
+                && let Some(tail_page) = try_resync_tail(snap, &mut pb, &mut ctx, &mut checkpoints, (si, block, noted), &endnotes)
+            {
+                reused_tail_start = Some(tail_page);
+                break;
+            }
+            if can_cp && pb.pages.len() != last_cp_pages && let Some(cur_page) = pb.pages.last() {
+                last_cp_pages = pb.pages.len();
+                checkpoints.push(build_checkpoint((si, block), &pb, &ctx, &endnotes, noted, cur_page));
+            }
+            let before = balance.then(|| (pb.pages.len(), Snap::take(&mut pb, &ctx)));
+            pb.mark_block();
+            place_block(&mut ctx, &mut pb, &outline, block, body_top);
+            if let Some((pages, snap)) = before
+                && pb.pages.len() != pages
+            {
+                from = Some((block, snap));
+            }
+            block += 1;
+        }
+        if reused_tail_start.is_some() {
+            break;
+        }
+        let discarded = from.map_or(0, |(first, snap)| {
+            let d = balance_columns(&mut ctx, &mut pb, (first, block), &snap, body_top);
+            balanced_from_page.get_or_insert(snap.pages.saturating_sub(1));
+            d
+        });
+        boxes_discarded += discarded;
         noted = section_endnotes(&mut ctx, &mut pb, &mut endnotes, (sect, si, block));
     }
-    if pb.pages.is_empty() {
-        pb.new_page(0, sect_ref.margin_top.abs());
+    if reused_tail_start.is_none() {
+        if pb.pages.is_empty() {
+            pb.new_page(0, sect_ref.margin_top.abs());
+        }
+        // The rest of the endnotes after the last paragraph.
+        let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
+        place_endnotes(&mut ctx, &mut pb, rest, block);
     }
-    // The rest of the endnotes after the last paragraph.
-    let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
-    place_endnotes(&mut ctx, &mut pb, rest, block);
-    let mut pages = finish_pages(pb, doc, sections, mode.web);
+    let fin_range = (start_cp_idx.is_some() || reused_tail_start.is_some()).then(|| (prefix_pages, reused_tail_start.unwrap_or(pb.pages.len())));
+    let mut pages = finish_pages(pb, doc, sections, mode.web, (reused_tail_start.is_none(), fin_range));
     if mode.web {
         fit_web_page(&mut pages);
     }
@@ -728,21 +1168,52 @@ pub(crate) fn layout_pass(
     {
         return Pass::Rewrap(found);
     }
-    if !mode.reflow
-        && let Some(found) = fill_headers_footers(&mut ctx, &mut pages, sections, (totals, may_repeat))
-    {
-        return Pass::Again(found);
+    let pre_hf_pages: Option<Vec<Arc<Page>>> = eligible
+        .then(|| collect_pre_hf_pages(&pages, prev_incr.as_ref(), can_use_snap, (start_cp_idx.is_some(), prefix_pages, reused_tail_start)));
+    let hf_reuse = (can_use_snap && (start_cp_idx.is_some() || reused_tail_start.is_some()))
+        .then(|| prev_incr.as_ref().map(|s| (s.final_hf.as_slice(), prefix_pages, reused_tail_start)))
+        .flatten();
+    let hf_active_reused = if !mode.reflow {
+        let (again, reused) = fill_headers_footers(&mut ctx, &mut pages, sections, (totals, may_repeat), hf_reuse);
+        if let Some(found) = again {
+            return Pass::Again(found);
+        }
+        reused
+    } else {
+        false
+    };
+    let (js_s, js_e) = if hf_active_reused {
+        (prefix_pages.min(pages.len()), reused_tail_start.unwrap_or(pages.len()).min(pages.len()))
+    } else {
+        (0, pages.len())
+    };
+    if let Some(slice) = pages.get_mut(js_s..js_e) {
+        for p in slice {
+            boxes::join_shading(&mut p.header, &mut Vec::new());
+            boxes::join_shading(&mut p.footer, &mut Vec::new());
+        }
     }
-    for p in &mut pages {
-        boxes::join_shading(&mut p.header, &mut Vec::new());
-        boxes::join_shading(&mut p.footer, &mut Vec::new());
-    }
-    evict_unused(ctx.cache);
+    let used_incr = start_cp_idx.is_some() || reused_tail_start.is_some();
+    evict_unused(ctx.cache, used_incr);
     let mut lay = DocLayout { index: index_lines(&pages), pages, ms: 0.0, text_boxes: 0 };
     if opts.comment_balloons && !mode.web {
         balloons::add(&mut ctx, &mut lay);
     }
     lay.text_boxes = ctx.boxes.total().saturating_sub(boxes_discarded);
+    if eligible
+        && !ctx.floats_above.values().any(Option::is_some)
+        && let Some(pre_hf_pages) = pre_hf_pages
+    {
+        save_incr_snapshot(
+            &mut ctx,
+            sections,
+            &lay,
+            prev_incr.as_ref(),
+            (can_use_snap, first_changed, last_changed, allow_suffix),
+            (parts_sig, sections_sig, chain_pages, doc_flags),
+            (checkpoints, pre_hf_pages, balanced_from_page, opts.typing_word, hf_active_reused, (js_s, js_e)),
+        );
+    }
     Pass::Done(lay)
 }
 

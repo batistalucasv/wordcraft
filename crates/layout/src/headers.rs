@@ -479,15 +479,26 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
     hash_of(&v).max(1)
 }
 
-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(usize, &SectionProps)], totals: &Totals) {
+pub(crate) fn headers_footers_range(
+    ctx: &mut Ctx,
+    pages: &mut [Page],
+    sections: &[(usize, &SectionProps)],
+    totals: &Totals,
+    active_range: Option<(usize, usize)>,
+) {
     let total = pages.len() as u32;
     let hf = Arc::clone(&ctx.hf);
     let even_odd = ctx.doc.settings.even_odd_headers;
-    let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
+    let styles = (active_range.is_none() && styleref::headers_use_styleref(ctx.doc)).then(|| ctx.cache.style_index(ctx.doc));
     let first_of_section: HashSet<usize> = (0..pages.len())
         .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)), p)))
         .collect();
     for (i, page) in pages.iter_mut().enumerate() {
+        if let Some((start, end)) = active_range
+            && (i < start || i >= end)
+        {
+            continue;
+        }
         let Some((_, sect)) = sections.get(page.section) else { continue };
         // Inherit header/footer references from earlier sections (Word's "link to previous").
         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
@@ -564,16 +575,25 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(us
 /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
 /// header, text, notes and footer move to start at the outside margin. Page borders, measured
 /// from the page edge, stay.
-pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &SectionProps)]) {
-    for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
+pub(crate) fn mirror_even_pages_split(pages: &mut [Page], sections: &[(usize, &SectionProps)], hf_active: Option<(usize, usize)>) {
+    for (i, page) in pages.iter_mut().enumerate() {
+        if !page.number.is_multiple_of(2) {
+            continue;
+        }
         let Some((_, s)) = sections.get(page.section) else { continue };
         let dx = s.margin_right - s.margin_left - s.gutter;
         if dx.abs() < 0.001 || !dx.is_finite() {
             continue;
         }
         let borders = page_border_rules(s).len();
-        for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
+        let mirror_hf = hf_active.is_none_or(|(start, end)| i >= start && i < end);
+        for it in page.items.iter_mut().skip(borders) {
             it.translate(dx, 0.0);
+        }
+        if mirror_hf {
+            for it in page.header.iter_mut().chain(page.footer.iter_mut()) {
+                it.translate(dx, 0.0);
+            }
         }
         page.body.x += dx;
     }

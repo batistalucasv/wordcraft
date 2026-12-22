@@ -389,6 +389,9 @@ struct Rooms {
 
 impl Rooms {
     fn of(ctx: &Ctx, block: usize, pl: &ParaLayout) -> Self {
+        if pl.rp.borders.is_none() {
+            return Rooms { above: false, below: false, top: 0.0, bottom: 0.0 };
+        }
         let above = joined(ctx.doc, &ctx.doc.body, block, block.checked_sub(1), None);
         let below = joined(ctx.doc, &ctx.doc.body, block, Some(block + 1), None);
         let own = Edges::own(pl, 0, pl.lines.len()).sharing(pl);
@@ -660,6 +663,10 @@ impl<'a> Flow<'a> {
     /// A paragraph holding a page or column break isn't kept with the next: that one starts after
     /// the break wherever this goes, so moving it would only leave its page empty (#6919).
     fn keep_together(&self, ctx: &mut Ctx, pb: &mut PageBuilder, rooms: Rooms, before: f32) -> f32 {
+        let can_move = !self.fresh(pb) || Self::strict_widow_control(ctx, pb);
+        if !can_move {
+            return before;
+        }
         let rp = &self.pl.rp;
         let keep_next = rp.keep_next && (pb.web || !holds_break(&self.pl));
         // A terminal page-break mark stays with the break and draws no bottom border there.
@@ -677,16 +684,26 @@ impl<'a> Flow<'a> {
         }
         // A table starts below the paragraph's space after.
         let gap = if matches!(ctx.doc.body.get(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
+        let next_room = pb.next_room(self.body_top);
+        if height + gap > next_room + 0.01 {
+            return before;
+        }
         let need = height
             + if keep_next && !closes_page {
-                gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())
+                let live = std::mem::take(&mut ctx.counters);
+                let res = {
+                    let mut view = CounterView::Fork(CounterFork { base: &live, owned: None });
+                    gap + next_first_line_view(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut view)
+                };
+                ctx.counters = live;
+                res
             } else {
                 0.0
             };
         // (Against the whole column: balanced columns grow to hold it.)
         // With the 0.01 pt of slack the other fit checks take. Balancing from Word 2013's layout
         // keeps the lines and the next paragraph together at the top of a column too (#6821).
-        if pb.y + need > pb.bottom + 0.01 && (!self.fresh(pb) || Self::strict_widow_control(ctx, pb)) && need <= pb.next_room(self.body_top) + 0.01 {
+        if pb.y + need > pb.bottom + 0.01 && need <= next_room + 0.01 {
             pb.advance(self.block, self.body_top);
             unjoin(ctx, self.p);
             pb.y += rp.space_before.min(0.0);
@@ -1329,9 +1346,17 @@ fn place_para_in_flow(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block:
     }
     while f.l0 < f.n() {
         // A paragraph moved on from the shared line (`unjoin`) is laid out again with borders of its own.
-        rooms = Rooms::of(ctx, block, &f.pl);
-        f.keep_again(ctx, pb, rooms);
-        rooms = Rooms::of(ctx, block, &f.pl);
+        if f.pl.rp.borders.is_some() {
+            rooms = Rooms::of(ctx, block, &f.pl);
+            f.keep_again(ctx, pb, rooms);
+            rooms = Rooms::of(ctx, block, &f.pl);
+        } else {
+            let pl_before = Arc::as_ptr(&f.pl);
+            f.keep_again(ctx, pb, rooms);
+            if Arc::as_ptr(&f.pl) != pl_before {
+                rooms = Rooms::of(ctx, block, &f.pl);
+            }
+        }
         f.place_due_late(ctx, pb);
         f.relay_wrap(ctx, pb);
         f.relay_pages(ctx, pb);
@@ -1544,13 +1569,44 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
 /// kept with the next too (a chain moves together in Word). Word carries a kept heading over
 /// when the paragraph after it cannot start on the page (#966). `new_page`: the next section starts
 /// on a new page, so the chain ends at the paragraph closing this one.
+struct CounterFork<'a> {
+    base: &'a Counters,
+    owned: Option<Counters>,
+}
+
+enum CounterView<'a> {
+    Mut(&'a mut Counters),
+    Fork(CounterFork<'a>),
+}
+
+impl CounterView<'_> {
+    fn as_ref(&self) -> &Counters {
+        match self {
+            CounterView::Mut(c) => c,
+            CounterView::Fork(f) => f.owned.as_ref().unwrap_or(f.base),
+        }
+    }
+
+    fn as_mut(&mut self) -> &mut Counters {
+        match self {
+            CounterView::Mut(c) => c,
+            CounterView::Fork(f) => f.owned.get_or_insert_with(|| f.base.clone()),
+        }
+    }
+}
+
 fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_page: bool, counters: &mut Counters) -> f32 {
+    let mut view = CounterView::Mut(counters);
+    next_first_line_view(ctx, block, width, depth, new_page, &mut view)
+}
+
+fn next_first_line_view(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_page: bool, counters: &mut CounterView<'_>) -> f32 {
     // Where the paragraph at `block` ends a section, the lists that start over after a section
     // break do before the next one counts, as when it is placed (#7382).
     if let Some(Block::Para(prev)) = ctx.doc.body.get(block).map(|b| &**b)
         && prev.section.is_some()
     {
-        counters.section_break(&ctx.doc.numbering);
+        counters.as_mut().section_break(&ctx.doc.numbering);
     }
     match ctx.doc.body.get(block + 1).map(|b| &**b) {
         // An empty paragraph closing the section before a new page stays at the bottom of a full
@@ -1559,9 +1615,8 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
         Some(Block::Para(p)) if new_page && p.section.is_some() && p.text.is_empty() && !ctx.doc.styles.resolve_para(&p.props).keep_lines => 0.0,
         Some(Block::Para(p)) => {
             // Keep list indents and label metrics without consuming the document counters.
-            let rp = ctx.doc.styles.resolve_para(&p.props);
-            let label =
-                p.props.numbering.or(rp.numbering).filter(|n| n.num != 0).and_then(|n| counters.next_label_indexed(&ctx.numbering, n.num, n.level));
+            let num_ref = p.props.numbering.or_else(|| ctx.doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0);
+            let label = num_ref.and_then(|n| counters.as_mut().next_label_indexed(&ctx.numbering, n.num, n.level));
             let pl = match ctx.para_ahead(p, width, label.clone()) {
                 Some(pl) => pl,
                 None => {
@@ -1590,24 +1645,26 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
                 }
             };
             // Its border room, unless it joins the paragraph before (or after) in one box.
-            let own = Edges::own(&pl, 0, pl.lines.len());
-            let top = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
+            let has_borders = pl.rp.borders.is_some();
+            let own = if has_borders { Edges::own(&pl, 0, pl.lines.len()) } else { Edges::default() };
+            let top = if !has_borders || joined(ctx.doc, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
             // Contextual spacing and automatic spacing between list items drop this paragraph's space before (#9208).
-            let prev_para = ctx.doc.body.get(block).and_then(|b| match &**b {
-                Block::Para(prev) => Some(prev),
-                _ => None,
-            });
-            let dropped_before = prev_para.is_some_and(|prev| {
-                let prp = ctx.doc.styles.resolve_para(&prev.props);
-                (pl.rp.style == prp.style && pl.rp.contextual_spacing) || (pl.rp.before_auto && ctx.has_label(prev) && ctx.has_label(p))
-            });
+            let dropped_before = if pl.rp.contextual_spacing || (pl.rp.before_auto && pl.label.is_some()) {
+                ctx.doc.body.get(block).and_then(|b| b.as_para()).is_some_and(|prev| {
+                    let ctx_drop = pl.rp.contextual_spacing && ctx.doc.styles.resolve_para(&prev.props).style == pl.rp.style;
+                    let list_drop = pl.rp.before_auto && pl.label.is_some() && ctx.has_label(prev);
+                    ctx_drop || list_drop
+                })
+            } else {
+                false
+            };
             let space_before = if dropped_before { 0.0 } else { pl.rp.space_before };
             // The paragraph closing the section, when the next section starts a new page, keeps
             // with nothing on this page (Word ignores its Keep with next). One holding a break
             // ends the chain: what follows starts after the break (#6919).
-            let bottom = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
+            let bottom = if !has_borders || joined(ctx.doc, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
             if pl.rp.keep_next && !holds_break(&pl) && depth < 8 && !(new_page && p.section.is_some()) {
-                space_before + top + pl.height + bottom + pl.rp.space_after + next_first_line(ctx, block + 1, width, depth + 1, new_page, counters)
+                space_before + top + pl.height + bottom + pl.rp.space_after + next_first_line_view(ctx, block + 1, width, depth + 1, new_page, counters)
             } else {
                 // A kept one that ends the chain at its break still moves whole under keep lines
                 // together, its bottom border too (`keep_together`): room for all of that.
@@ -1633,7 +1690,8 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
         Some(Block::Table(t)) if t.props.float.is_none() => {
             // Measured with the look-ahead's counters (a list that started over at a section
             // break), the live ones put back after.
-            let live = std::mem::replace(&mut ctx.counters, counters.clone());
+            let snap = counters.as_ref().clone();
+            let live = std::mem::replace(&mut ctx.counters, snap);
             let need = table_start_need(ctx, t, block + 1, width);
             ctx.counters = live;
             need

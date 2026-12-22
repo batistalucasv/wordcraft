@@ -76,6 +76,19 @@ pub(crate) fn footer_table_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapAre
 /// with the table goes over with it when that much is not left, as in Word.
 /// Before Word 2013 layout (compatibility mode 15) the header rows may stay alone at the foot of a
 /// page, so the paragraph keeps with them only.
+fn table_prefix_is_pure(doc: &wordcraft_doc::Document, t: &wordcraft_doc::Table, prefix: usize) -> bool {
+    t.rows.iter().take(prefix).all(|r| {
+        r.cells.iter().all(|c| {
+            c.blocks.iter().all(|b| match &**b {
+                wordcraft_doc::Block::Para(p) => {
+                    p.objects.is_empty() && p.props.numbering.is_none() && doc.styles.resolve_para(&p.props).numbering.is_none()
+                }
+                wordcraft_doc::Block::Table(_) => false,
+            })
+        })
+    })
+}
+
 pub(crate) fn table_start_need(ctx: &mut Ctx, t: &wordcraft_doc::Table, block: usize, width: f32) -> f32 {
     let headers = t.rows.iter().take_while(|r| r.props.header).count();
     let legacy_headers_only = headers > 0 && ctx.doc.settings.effective_compat_mode() < wordcraft_doc::COMPAT_MODE_CURRENT;
@@ -87,11 +100,26 @@ pub(crate) fn table_start_need(ctx: &mut Ctx, t: &wordcraft_doc::Table, block: u
     } else {
         headers
     };
+    let pure = !ctx.boxes.inside() && ctx.pct_base.is_none() && table_prefix_is_pure(ctx.doc, t, prefix);
+    let cache_key = if pure {
+        Some((crate::cache::table_sig(t), width.to_bits(), prefix, ctx.doc.settings.effective_compat_mode(), None))
+    } else {
+        None
+    };
+    if let Some(k) = cache_key
+        && let Some(&need) = ctx.cache.table_starts.get(&k)
+    {
+        return need;
+    }
     // A look ahead: list and equation numbers in the cells don't count yet.
     let (counters, eq_count) = (ctx.counters.clone(), ctx.eq_count);
     let tl = table::layout_table_prefix(ctx, StoryRef::Body, t, &[block as u32], width, 1, prefix);
     (ctx.counters, ctx.eq_count) = (counters, eq_count);
-    start_need_from_layout(ctx.doc, t, &tl, headers, legacy_headers_only)
+    let need = start_need_from_layout(ctx.doc, t, &tl, headers, legacy_headers_only);
+    if let Some(k) = cache_key {
+        ctx.cache.table_starts.insert(k, need);
+    }
+    need
 }
 
 fn table_page_break_before(doc: &wordcraft_doc::Document, t: &wordcraft_doc::Table) -> bool {

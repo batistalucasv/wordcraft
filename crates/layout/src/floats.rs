@@ -650,7 +650,11 @@ fn anchor_floats_but(
             areas.insert(oi, slot);
         }
     }
-    let rel = rel_exclusions(&body_wraps(ctx, pb), col_x, y0, before);
+    let rel = if pb.excl.is_empty() && !ctx.has_footer_tables {
+        Vec::new()
+    } else {
+        rel_exclusions(&body_wraps(ctx, pb), col_x, y0, before)
+    };
     let pl = ctx.para_labelled(p, width, None, &rel, before, label.clone());
     let lead = pl.lines.first().map_or(0.0, |l| l.top.max(0.0));
     if !pb.web && place && lead > 0.0 {
