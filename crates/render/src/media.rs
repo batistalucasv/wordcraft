@@ -6,12 +6,12 @@ use super::{
 use craft_metafile::{ClipPath, PlacedClip, Tile};
 use std::collections::HashSet;
 
-/// Upper bound on the bytes the two decoded-media caches keep together (about 256 MB), half each;
+/// Upper bound on the bytes the two decoded-media caches keep together (about 96 MB), half each;
 /// past its half a cache starts over.
-pub(crate) const CACHE_BYTES: usize = 256 * 1024 * 1024 / 2;
+pub(crate) const CACHE_BYTES: usize = 96 * 1024 * 1024 / 2;
 
 /// Upper bound on cached entries per cache.
-const CACHE_ENTRIES: usize = 256;
+const CACHE_ENTRIES: usize = 128;
 
 /// Decoded media by media key, shared across renders, with an approximate byte budget. An entry knows
 /// its source allocation weakly: a hit needs the same allocation, whose address can't be reused while

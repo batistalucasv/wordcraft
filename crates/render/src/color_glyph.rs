@@ -31,8 +31,8 @@ impl Drawable {
 
 /// Upper bounds on the colour-glyph cache: entries and approximate bytes. Evicts oldest entries
 /// incrementally past either cap.
-const CACHE_ENTRIES: usize = 4096;
-const CACHE_BYTES: usize = 32 * 1024 * 1024;
+const CACHE_ENTRIES: usize = 1024;
+const CACHE_BYTES: usize = 8 * 1024 * 1024;
 
 type Key = (u32, u32, u32);
 

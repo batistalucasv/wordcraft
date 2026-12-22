@@ -422,16 +422,7 @@ impl CanvasState {
     pub(crate) fn clear_page_textures(&mut self, ctx: &egui::Context) {
         self.settled_pages.clear();
         self.resident_pictures = 0;
-        let Some(owner) = self.shown.canvas else { return };
-        let side = craft::ui::primitives::textures::texture_side(ctx);
-        let opts = || {
-            craft::ui::primitives::textures::ThumbnailOptions::new()
-                .max_side(side)
-                .store(craft::ui::primitives::textures::TextureStoreOptions::pages())
-        };
-        for key in ["pictures", "detail"] {
-            craft::ui::primitives::textures::Thumbnails::<usize>::in_context(ctx, owner.with(key), opts()).cache().clear(ctx);
-        }
+        craft::pages::ui::purge_page_stores(ctx);
     }
 
     /// The canvas widget's id, once a pass has shown it.

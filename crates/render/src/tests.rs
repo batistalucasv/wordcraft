@@ -915,12 +915,12 @@ fn progressive_jpeg_coefficients_count_toward_the_decode_budget() {
 #[test]
 fn pictures_too_large_for_the_cache_are_kept_smaller() {
     let px = vello_cpu::color::PremulRgba8 { r: 40, g: 80, b: 120, a: 200 };
-    // 6000 × 6000 is 144 MB of RGBA, past the 128 MB cache.
-    let big = Pixmap::from_parts(vec![px; 6000 * 6000], 6000, 6000);
+    // 4500 × 4500 is 81 MB of RGBA, past the 48 MB cache.
+    let big = Pixmap::from_parts(vec![px; 4500 * 4500], 4500, 4500);
     let small = cacheable(Arc::new(big));
     let bytes = small.width() as usize * small.height() as usize * 4;
     assert!(bytes <= CACHE_BYTES / 2, "{} x {}", small.width(), small.height());
-    assert!(small.width() >= 3000 && small.width() == small.height(), "aspect kept");
+    assert!(small.width() >= 2250 && small.width() == small.height(), "aspect kept");
     assert!(small.data().iter().all(|p| (p.r, p.g, p.b, p.a) == (40, 80, 120, 200)), "flat stays flat");
     let mut cache = MediaCache::default();
     // A source file larger than the whole cache (an uncompressed BMP, say) doesn't count against it.
@@ -1504,10 +1504,10 @@ fn emf_with_1bpp_bitmap(w: i32, h: i32) -> Vec<u8> {
 /// every repaint, because the cache refused it. It is now kept (its bitmaps at a smaller size).
 #[test]
 fn a_metafile_with_a_huge_bitmap_is_parsed_once() {
-    // 8000 x 5000 is 160 MB of RGBA, past the 128 MB cache, from a 5 MB file.
+    // 4000 x 3500 is 56 MB of RGBA, past the 48 MB cache, from a ~1.75 MB file.
     let mut d = Document::new();
     let key = "huge-parsed-once.emf";
-    d.media.insert(key.to_string(), Arc::new(emf_with_1bpp_bitmap(8000, 5000)));
+    d.media.insert(key.to_string(), Arc::new(emf_with_1bpp_bitmap(4000, 3500)));
     let cache = media::VectorCache::default();
     let first = vector_for(&cache, &d, key).expect("the metafile reads");
     let again = vector_for(&cache, &d, key).expect("the metafile reads");
@@ -1690,7 +1690,7 @@ fn a_detailed_metafile_is_charged_for_the_paths_that_are_placed() {
         polyline.extend(le32(&[i % 100, i % 99]));
     }
     let record = emf_rec(4, &polyline);
-    for _ in 0..5000 {
+    for _ in 0..1200 {
         emf.extend(&record);
     }
     emf.extend(emf_rec(14, &[0; 12]));
@@ -1701,7 +1701,7 @@ fn a_detailed_metafile_is_charged_for_the_paths_that_are_placed() {
     let parsed = lock(&cache).bytes;
     let frame = kurbo::Rect::new(0.0, 0.0, 100.0, 100.0);
     let paths = placed_for(&cache, &doc, &key, &first, &frame, &[0.0; 4]);
-    assert!(!paths.is_empty() && paths.len() < 5000, "only the placed part of the drawing is kept");
+    assert!(!paths.is_empty() && paths.len() < 1200, "only the placed part of the drawing is kept");
     let placed = lock(&cache).bytes;
     let path_bytes: usize = paths
         .iter()
@@ -1804,11 +1804,11 @@ fn bitmaps_are_shrunk_in_proportion_only_when_the_picture_is_past_the_cache() {
     let kept = fit_cache(vec![pm(1000, 1000), None, pm(2000, 2000)], 1_000_000);
     assert_eq!(kept.iter().flatten().map(|p| (p.width(), p.height())).collect::<Vec<_>>(), [(1000, 1000), (2000, 2000)]);
     assert!(kept[1].is_none(), "a path item keeps its place in the list");
-    // A 144 MB and a 36 MB bitmap: both shrink by the same factor.
-    let fit = fit_cache(vec![pm(6000, 6000), pm(3000, 3000)], 4_000_000);
-    assert!(bytes(&fit) + 4_000_000 <= CACHE_BYTES / 8, "{} bytes", bytes(&fit));
+    // A 64 MB and a 16 MB bitmap: both shrink by the same factor.
+    let fit = fit_cache(vec![pm(4000, 4000), pm(2000, 2000)], 1_000_000);
+    assert!(bytes(&fit) + 1_000_000 <= CACHE_BYTES / 8, "{} bytes", bytes(&fit));
     let (a, b) = (fit[0].as_ref().unwrap(), fit[1].as_ref().unwrap());
-    assert_eq!((a.width(), b.width()), (1500, 750), "each bitmap keeps its share of the pixels that fit");
+    assert_eq!((a.width(), b.width()), (1000, 500), "each bitmap keeps its share of the pixels that fit");
     assert!(a.data().iter().all(|p| (p.r, p.g, p.b, p.a) == (1, 2, 3, 255)), "flat stays flat");
 }
 
@@ -1820,10 +1820,10 @@ fn heavy_geometry_still_leaves_the_bitmaps_a_cacheable_size() {
     let px = vello_cpu::color::PremulRgba8 { r: 1, g: 2, b: 3, a: 255 };
     let pm = |w: u16, h: u16| Some(Pixmap::from_parts(vec![px; usize::from(w) * usize::from(h)], w, h));
     let bytes = |v: &[Option<Pixmap>]| v.iter().flatten().map(|p| usize::from(p.width()) * usize::from(p.height()) * 4).sum::<usize>();
-    let geometry = CACHE_BYTES / 8 + 4_000_000;
-    let fit = fit_cache(vec![pm(6000, 6000)], geometry);
+    let geometry = CACHE_BYTES / 8 + 1_500_000;
+    let fit = fit_cache(vec![pm(4000, 4000)], geometry);
     let size = bytes(&fit);
-    assert!(size > 0 && size < 6000 * 6000 * 4, "shrunk, not dropped: {size} bytes");
+    assert!(size > 0 && size < 4000 * 4000 * 4, "shrunk, not dropped: {size} bytes");
     assert!(size + geometry <= CACHE_BYTES, "{size} bytes");
     // The shrunk picture is accepted by the cache and hit again.
     let src = Arc::new(vec![0u8; 1]);
@@ -1832,12 +1832,12 @@ fn heavy_geometry_still_leaves_the_bitmaps_a_cacheable_size() {
     assert_eq!(c.get("heavy", &src), Some(7));
     // Just under and just over the eighth: both shrink the bitmap to a positive size, none to nothing.
     for g in [CACHE_BYTES / 8 - 1, CACHE_BYTES / 8, CACHE_BYTES / 8 + 1] {
-        let size = bytes(&fit_cache(vec![pm(6000, 6000)], g));
-        assert!(size > 0 && size < 6000 * 6000 * 4 && size + g <= CACHE_BYTES / 4, "geometry {g}: {size} bytes");
+        let size = bytes(&fit_cache(vec![pm(4000, 4000)], g));
+        assert!(size > 0 && size < 4000 * 4000 * 4 && size + g <= CACHE_BYTES / 4, "geometry {g}: {size} bytes");
     }
     // Geometry that takes the whole budget leaves nothing to shrink to: the bitmap stays as it is.
-    let full = fit_cache(vec![pm(6000, 6000)], CACHE_BYTES);
-    assert_eq!(bytes(&full), 6000 * 6000 * 4);
+    let full = fit_cache(vec![pm(4000, 4000)], CACHE_BYTES);
+    assert_eq!(bytes(&full), 4000 * 4000 * 4);
 }
 
 /// #6636: an EMF+ only file (no plain EMF drawing records) whose EmfPlusDrawImage draws a

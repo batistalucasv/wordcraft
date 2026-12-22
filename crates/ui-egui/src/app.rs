@@ -202,6 +202,9 @@ impl WordApp {
             more_colors,
             shared_selection,
             was_minimized: false,
+            minimized_since_ms: None,
+            gpu_trim_requested: false,
+            perf: crate::FramePerf::default(),
         }
     }
 
@@ -430,11 +433,33 @@ impl WordApp {
         }
         self.report_dirty();
         self.save_prefs_step(ctx);
-        let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
-        if minimized && !self.was_minimized {
-            self.trim_idle_caches(true);
+        let minimized = ctx.input(|i| {
+            i.viewport().minimized.unwrap_or(false)
+                || i.raw.viewports.iter().any(|(id, v)| (*id != egui::ViewportId::ROOT || !self.windows.native()) && v.minimized == Some(true))
+        });
+        if minimized {
+            let now = monotonic_ms();
+            let since = *self.minimized_since_ms.get_or_insert(now);
+            if !self.was_minimized && now - since >= 1000.0 {
+                self.trim_idle_caches(true);
+                self.was_minimized = true;
+            } else if !self.was_minimized {
+                ctx.request_repaint_after(std::time::Duration::from_millis(1050));
+            }
+        } else {
+            self.minimized_since_ms = None;
+            self.was_minimized = false;
         }
-        self.was_minimized = minimized;
+    }
+
+    /// Triggers aggressive idle cache trimming when an OS window minimizes.
+    pub fn trim_for_minimize(&mut self) {
+        self.trim_idle_caches(true);
+    }
+
+    /// Consumes a pending request to poll the GPU device after freeing page textures.
+    pub fn take_gpu_trim_requested(&mut self) -> bool {
+        std::mem::take(&mut self.gpu_trim_requested)
     }
 
     /// Trims render caches after closing a document, shedding everything when no document stays open.
@@ -454,6 +479,8 @@ impl WordApp {
         wordcraft_render::trim_caches(aggressive);
         if aggressive && let Some(ctx) = self.ctx.clone() {
             self.canvas.clear_page_textures(&ctx);
+            craft::window::compact_process_heap();
+            self.gpu_trim_requested = true;
         }
     }
 
@@ -537,7 +564,9 @@ impl WordApp {
         if !moved(self) {
             // Publish settled non-empty selections to the primary selection (#6473).
             crate::system_clipboard::share_selection(self, &ctx);
-            self.frame_ms = monotonic_ms() - t0;
+            let elapsed = monotonic_ms() - t0;
+            self.frame_ms = elapsed;
+            self.perf.record(t0, elapsed);
             // Typing and formatting land here, after `logic` has reported.
             self.report_dirty();
         }

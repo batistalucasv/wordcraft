@@ -11,10 +11,10 @@ use std::sync::{Mutex, PoisonError};
 
 use vello_cpu::{RenderContext, RenderSettings};
 
-const MAX_SPARES: usize = 2;
+const MAX_SPARES: usize = 1;
 /// Pixel area above a 100%-zoom page even at 2x HiDPI (~2000x2000). Contexts expanded past this
 /// (e.g. 200% zoom) are dropped once renders return to normal size so large buffers aren't pinned.
-const OVERSIZED_PIXELS: u64 = 4_000_000;
+const OVERSIZED_PIXELS: u64 = 2_000_000;
 const OVERSIZED_SHRINK_STREAK: u32 = 4;
 
 #[derive(Default)]

@@ -70,7 +70,11 @@ pub fn inspect(app: &mut WordApp, ctx: &egui::Context) -> Value {
         "dirty": app.session.dirty,
         "document": app.session.document_id(),
         "documents": app.session.documents(),
-        "perf": {"frameMs": app.frame_ms, "layoutMs": app.session.layout().ms},
+        "perf": {
+            "frameMs": app.frame_ms,
+            "layoutMs": app.session.layout().ms,
+            "stats": app.perf.summary(),
+        },
         "agentLink": agent_link(app),
     })
 }
@@ -427,6 +431,10 @@ fn handle_request(app: &mut WordApp, ctx: &egui::Context, req: &ControlRequest) 
             Err(e) => err(e),
         },
         "ui.inspect" => ok(inspect(app, ctx)),
+        "ui.perfReset" => {
+            app.perf.reset();
+            ok(json!({"reset": true}))
+        }
         "ui.parity" => ok(wordcraft_engine::catalog::parity(&app.session.registry)),
         "ui.clickText" => click_text(app, ctx, p),
         "ui.screenshot" => match craft::automation::screenshot::ScreenshotParams::from_params(p) {

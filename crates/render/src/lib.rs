@@ -1534,9 +1534,7 @@ pub fn render_items(doc: &Document, items: &[Draw], area: wordcraft_geom::Rect, 
 /// Pass `aggressive = true` when no document stays open or the window is minimized.
 pub fn trim_caches(aggressive: bool) {
     media::trim_caches(aggressive);
-    if aggressive {
-        color_glyph::trim();
-    }
+    color_glyph::trim();
     context_pool::CONTEXTS.trim(aggressive);
 }
 

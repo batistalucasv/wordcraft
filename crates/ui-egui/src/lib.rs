@@ -643,6 +643,106 @@ pub struct WordApp {
     pub(crate) more_colors: std::collections::HashMap<String, colors::Target>,
     /// Whether the viewport was already minimized on the previous frame (edge-triggers idle trimming).
     pub(crate) was_minimized: bool,
+    /// Monotonic `frame_ms` timestamp when the active viewport first entered minimized state (for debounce).
+    pub(crate) minimized_since_ms: Option<f64>,
+    /// Set when an aggressive cache trim released page textures so the host polls GPU resources.
+    pub(crate) gpu_trim_requested: bool,
+    /// Rolling per-frame CPU and wall-clock cadence samples for `ui.inspect` perf stats.
+    pub(crate) perf: FramePerf,
+}
+
+/// Computes the `p`-th percentile (`0.0..=1.0`) from a pre-sorted slice.
+fn perf_percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let idx = ((sorted.len() - 1) as f64 * p).round() as usize;
+    sorted[idx.min(sorted.len() - 1)]
+}
+
+/// Summarizes a sample slice into `{ avg, p50, p95, p99, max }`.
+fn perf_stats_json(samples: &[f64]) -> (f64, f64, f64, f64, f64) {
+    if samples.is_empty() {
+        return (0.0, 0.0, 0.0, 0.0, 0.0);
+    }
+    let mut sorted = samples.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let sum: f64 = sorted.iter().sum();
+    let avg = sum / sorted.len() as f64;
+    let p50 = perf_percentile(&sorted, 0.50);
+    let p95 = perf_percentile(&sorted, 0.95);
+    let p99 = perf_percentile(&sorted, 0.99);
+    let max = *sorted.last().unwrap_or(&0.0);
+    (avg, p50, p95, p99, max)
+}
+
+/// Tracks recent UI pass timings and active frame-to-frame cadence for FPS regression tests.
+#[derive(Default)]
+pub struct FramePerf {
+    frame_ms: Vec<f64>,
+    interval_ms: Vec<f64>,
+    last_frame_start_ms: Option<f64>,
+}
+
+impl FramePerf {
+    const MAX_SAMPLES: usize = 4096;
+    const ACTIVE_INTERVAL_CAP_MS: f64 = 250.0;
+
+    /// Records one rendered `window_ui` pass starting at `frame_start_ms` taking `cpu_ms`.
+    pub fn record(&mut self, frame_start_ms: f64, cpu_ms: f64) {
+        if self.frame_ms.len() >= Self::MAX_SAMPLES {
+            self.frame_ms.remove(0);
+        }
+        self.frame_ms.push(cpu_ms.max(0.0));
+        if let Some(prev) = self.last_frame_start_ms {
+            let dt = (frame_start_ms - prev).max(0.0);
+            if dt > 0.0 && dt < Self::ACTIVE_INTERVAL_CAP_MS {
+                if self.interval_ms.len() >= Self::MAX_SAMPLES {
+                    self.interval_ms.remove(0);
+                }
+                self.interval_ms.push(dt);
+            }
+        }
+        self.last_frame_start_ms = Some(frame_start_ms);
+    }
+
+    /// Clears collected frame and interval samples for a fresh benchmark window.
+    pub fn reset(&mut self) {
+        self.frame_ms.clear();
+        self.interval_ms.clear();
+        self.last_frame_start_ms = None;
+    }
+
+    /// Returns JSON summary of CPU frame times and active wall-clock FPS/jank metrics.
+    pub fn summary(&self) -> serde_json::Value {
+        let (cpu_avg, cpu_p50, cpu_p95, cpu_p99, cpu_max) = perf_stats_json(&self.frame_ms);
+        let (int_avg, int_p50, int_p95, int_p99, int_max) = perf_stats_json(&self.interval_ms);
+        let round2 = |v: f64| (v * 100.0).round() / 100.0;
+        let avg_fps = if int_avg > 0.0 { 1000.0 / int_avg } else { 0.0 };
+        let p5_low_fps = if int_p95 > 0.0 { 1000.0 / int_p95 } else { 0.0 };
+        let slow_16ms = self.interval_ms.iter().filter(|&&v| v > 16.67).count();
+        let slow_33ms = self.interval_ms.iter().filter(|&&v| v > 33.33).count();
+        let cpu_slow_16ms = self.frame_ms.iter().filter(|&&v| v > 16.67).count();
+        serde_json::json!({
+            "frames": self.frame_ms.len(),
+            "activeIntervals": self.interval_ms.len(),
+            "avgFps": round2(avg_fps),
+            "p5LowFps": round2(p5_low_fps),
+            "cpuAvgMs": round2(cpu_avg),
+            "cpuP50Ms": round2(cpu_p50),
+            "cpuP95Ms": round2(cpu_p95),
+            "cpuP99Ms": round2(cpu_p99),
+            "cpuMaxMs": round2(cpu_max),
+            "intervalAvgMs": round2(int_avg),
+            "intervalP50Ms": round2(int_p50),
+            "intervalP95Ms": round2(int_p95),
+            "intervalP99Ms": round2(int_p99),
+            "intervalMaxMs": round2(int_max),
+            "slow16ms": slow_16ms,
+            "slow33ms": slow_33ms,
+            "cpuSlow16ms": cpu_slow_16ms,
+        })
+    }
 }
 
 /// Every `.rs` file under `dir`, subdirectories included, in a fixed order: tests that scan the

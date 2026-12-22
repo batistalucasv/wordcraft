@@ -77,6 +77,14 @@ struct App {
     /// The app binary's last step as the app leaves, run once at the end of `finish` (a Nightly
     /// quit ends the process inside AppKit's terminate, after eframe's `on_exit`).
     exit: Option<Box<dyn FnOnce()>>,
+    /// Minimized native child viewports tracked from `ChildWindows::raw_input`.
+    minimized: Arc<Mutex<std::collections::HashSet<egui::ViewportId>>>,
+    /// Deadline after minimize starts before aggressive cache trimming fires (1s debounce).
+    minimize_deadline: Option<std::time::Instant>,
+    /// Whether the current continuous minimize period has already trimmed caches.
+    minimize_trimmed: bool,
+    /// Remaining stages to flush/poll freed wgpu textures after trimming or closing.
+    gpu_trim_stages: u8,
 }
 
 impl App {
@@ -91,7 +99,61 @@ impl App {
     /// One frame's logic: what the OS asked, the app, its file dialogs, then the root window's close
     /// path. Without `frame` (a test over no window) the dialogs have no parent window.
     fn logic_pass(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
+        let any_minimized = self.minimized.lock().is_ok_and(|set| !set.is_empty());
+        if any_minimized {
+            let now = std::time::Instant::now();
+            let deadline = *self.minimize_deadline.get_or_insert_with(|| now + std::time::Duration::from_secs(1));
+            if !self.minimize_trimmed && now >= deadline {
+                self.minimize_trimmed = true;
+                self.app.trim_for_minimize();
+            } else if !self.minimize_trimmed {
+                ctx.request_repaint_after(std::time::Duration::from_millis(1050));
+            }
+        } else {
+            self.minimize_deadline = None;
+            self.minimize_trimmed = false;
+        }
         self.app.logic(ctx);
+        if self.app.take_gpu_trim_requested() {
+            self.gpu_trim_stages = 4;
+        }
+        if self.gpu_trim_stages > 0 {
+            self.gpu_trim_stages -= 1;
+            if let Some(state) = frame.and_then(|f| f.wgpu_render_state()) {
+                // While minimized, eframe skips `paint_and_update_textures`, so freed TextureIds stay queued in
+                // egui's TextureManager instead of calling `renderer.free_texture`. Drain only `free` here.
+                if any_minimized {
+                    let free_ids = {
+                        let mgr = ctx.tex_manager();
+                        let mut tm = mgr.write();
+                        let mut delta = tm.take_delta();
+                        let sets = std::mem::take(&mut delta.set);
+                        let free = std::mem::take(&mut delta.free);
+                        for (id, imgs) in sets {
+                            if tm.meta(id).is_some() {
+                                for img in imgs {
+                                    tm.set(id, img);
+                                }
+                            }
+                        }
+                        free
+                    };
+                    if !free_ids.is_empty() {
+                        let mut renderer = state.renderer.write();
+                        for id in &free_ids {
+                            renderer.free_texture(id);
+                        }
+                    }
+                }
+                state.queue.submit([]);
+                let _ = state.device.poll(eframe::wgpu::PollType::Poll);
+            }
+            if self.gpu_trim_stages == 1 {
+                ctx.request_repaint_after(std::time::Duration::from_millis(120));
+            } else if self.gpu_trim_stages > 0 {
+                ctx.request_repaint();
+            }
+        }
         #[cfg(target_os = "macos")]
         if let Some(menu) = &mut self.native_menu {
             native_menu::update(menu, &mut self.app, ctx);
@@ -270,6 +332,7 @@ struct ChildWindows {
     drops: IntakeSender,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     dialogs: Arc<DialogWindows>,
+    minimized: Arc<Mutex<std::collections::HashSet<egui::ViewportId>>>,
 }
 
 /// Native attachment identities prevent a detached window from removing its viewport's replacement.
@@ -301,10 +364,22 @@ impl eframe::ViewportHooks for ChildWindows {
         }
     }
 
-    fn raw_input(&self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input(&self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         if raw.viewport_id != egui::ViewportId::ROOT && !raw.dropped_files.is_empty() {
             self.drops.dropped(dropped_files(raw));
             raw.dropped_files.clear();
+        }
+        if raw.viewport_id != egui::ViewportId::ROOT
+            && let Some(minimized) = raw.viewport().minimized
+            && let Ok(mut set) = self.minimized.lock()
+        {
+            if minimized {
+                if set.insert(raw.viewport_id) {
+                    ctx.request_repaint();
+                }
+            } else {
+                set.remove(&raw.viewport_id);
+            }
         }
     }
 }
@@ -886,10 +961,13 @@ fn main() -> eframe::Result {
     let drops = intake.sender();
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let dialog_windows = Arc::new(DialogWindows::default());
+    let minimized_viewports = Arc::new(Mutex::new(std::collections::HashSet::new()));
+    let minimized_in_app = minimized_viewports.clone();
     options.viewport_hooks = Some(Arc::new(ChildWindows {
         drops: drops.clone(),
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         dialogs: dialog_windows.clone(),
+        minimized: minimized_viewports,
     }));
     #[cfg(target_os = "macos")]
     let _apple_events = craft::platform::open::apple_events::install(sender);
@@ -1107,6 +1185,10 @@ fn main() -> eframe::Result {
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
+            minimized: minimized_in_app,
+            minimize_deadline: None,
+            minimize_trimmed: false,
+            gpu_trim_stages: 0,
         }))
     });
     let result = run_with_visible_root_fallback(creator, windowless, options);

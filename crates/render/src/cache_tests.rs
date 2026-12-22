@@ -53,7 +53,7 @@ fn media_cache_prunes_dropped_sources_and_lets_sources_go() {
     let huge = Arc::new(vec![0u8; CACHE_BYTES + 1]);
     c.insert("huge", &huge, None, 0);
     assert_eq!(c.get("huge", &huge), Some(None));
-    assert_eq!(CACHE_BYTES * 2, 256 * 1024 * 1024, "the image and vector caches share about 256 MB");
+    assert_eq!(CACHE_BYTES * 2, 96 * 1024 * 1024, "the image and vector caches share about 96 MB");
 
     let live = Arc::new(vec![1u8]);
     let dead = Arc::new(vec![2u8]);
