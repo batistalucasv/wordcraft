@@ -25,7 +25,7 @@ the workflow.
 
 **Conclusion.** The proposal works, and its risk is not speed but space. Its cache entry is 3.14 GB against 1.71 GB, in a repository
 that already lost its cache five times in 21 days, most likely to GitHub's 10 GB limit. It should not be merged before
-[#12050](https://github.com/storytold/wordcraft/pull/12050), and the unused Windows ARM64 entry should go as well.
+the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)), and the unused Windows ARM64 entry should go as well.
 
 ## Contents
 
@@ -78,8 +78,8 @@ The gate changed its behaviour twice just before the period, so runs from before
 
 | Merged (UTC) | Change | Effect |
 |---|---|---|
-| 3 December, 23:20 | the wasm step also checks test targets (#8735) | a longer step on every run |
-| 4 December, 16:15 | runs on `main` take turns, 30 minutes apart (craft-common-actions#476) | changes the runs on `main` |
+| 3 December, 23:20 | the wasm step also checks test targets ([#8735](https://github.com/storytold/wordcraft/pull/8735)) | a longer step on every run |
+| 4 December, 16:15 | runs on `main` take turns, 30 minutes apart ([craft-common-actions#476](https://github.com/storytold/craft-common-actions/pull/476)) | changes the runs on `main` |
 
 The study therefore starts on **5 December 2026**. The steps, the build profile and the inputs of `ci.yml` stayed the same until 25 December, apart from
 the pinned fonts commit. The shared gate did receive other updates in this time. Their titles suggest fixes and options WordCraft does not use, and we did not test each one.
@@ -178,7 +178,7 @@ An earlier review of this CI had to estimate, because it treated the gate as one
 
 ### 3.3 What failures look like
 
-The audit fails rarely: 2 of the 433 failed gate jobs. Both failures were right. One pull request showed a date in English in a translated interface. The other gave two
+The audit fails rarely: 2 of the 433 failed gate jobs. Both failures were right. One pull request ([#11397](https://github.com/storytold/wordcraft/pull/11397)) showed a date in English in a translated interface. The other ([#8297](https://github.com/storytold/wordcraft/pull/8297)) gave two
 controls the same identifier, a defect that has nothing to do with translation and that the audit met because it opens everything.
 
 Their authors waited about 47 and 28 minutes, because the audit starts after every other test. A test that starts late reports late.
@@ -200,10 +200,10 @@ Their history is a list of traps, and it shaped the design:
 
 | Incident | Lesson used here |
 |---|---|
-| photocraft saved an untrimmed entry of 7 GB, which pushed out about 7.7 GB of others (craft-common-actions#306) | record what a build used, and trim the entry to it |
-| vectorcraft reached 12.28 GB with two rolling entries at once (craft-common-actions#526) | delete the replaced entry as soon as the new one is saved |
+| photocraft saved an untrimmed entry of 7 GB, which pushed out about 7.7 GB of others ([craft-common-actions#306](https://github.com/storytold/craft-common-actions/issues/306)) | record what a build used, and trim the entry to it |
+| vectorcraft reached 12.28 GB with two rolling entries at once ([craft-common-actions#526](https://github.com/storytold/craft-common-actions/pull/526)) | delete the replaced entry as soon as the new one is saved |
 | photocraft found that almost no pull request could reuse its interface tests' executables | leave those executables out of the entry |
-| vectorcraft compiled everything again when a build named only some crates, because Cargo resolved other features (vectorcraft#12289) | always build the whole workspace |
+| vectorcraft compiled everything again when a build named only some crates, because Cargo resolved other features ([vectorcraft#12289](https://github.com/storytold/vectorcraft/pull/12289)) | always build the whole workspace |
 
 Comparing the apps before and after such changes gives mixed results, because the repositories grew and other changes landed at the same time. That is why this study uses a controlled experiment.
 
@@ -525,12 +525,12 @@ GitHub includes 10 GB of cache per repository [[4]](#references). WordCraft is a
 |---|---:|
 | 25 December, as listed (the Windows entry had been lost) | 8.7 GB |
 | With the Windows entry back | **10.8 GB** |
-| With [#12050](https://github.com/storytold/wordcraft/pull/12050), which drops the Printing lint entries | 8.5 GB |
-| The proposal **without** #12050 | **12.2 GB** |
-| The proposal with #12050 | 9.9 GB |
+| With the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)), which drops the Printing lint entries | 8.5 GB |
+| The proposal **without** that fix ([#12050](https://github.com/storytold/wordcraft/pull/12050)) | **12.2 GB** |
+| The proposal with that fix ([#12050](https://github.com/storytold/wordcraft/pull/12050)) | 9.9 GB |
 | ... and without the Windows ARM64 nightly's entry | **7.9 GB** |
 
-On its own, the proposal does not fit. With #12050 it fits by 0.1 GB, which is no margin at all. The ARM64 nightly saves 2.0 GB every night and found no cache in any of the last eight nights, so its entry serves nobody today.
+On its own, the proposal does not fit. With the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)) it fits by 0.1 GB, which is no margin at all. The ARM64 nightly saves 2.0 GB every night and found no cache in any of the last eight nights, so its entry serves nobody today.
 
 There is also a short peak: each run on `main` saves the new entry before it deletes the old one, which takes another 3.1 GB for a moment. Even in the best row that is 11.0 GB. GitHub evicts the entries that have been unused for longest first, which would be those of the nightly builds, not those of pull requests. That is an expectation, not a measurement.
 
@@ -546,7 +546,7 @@ Today 2.6% of the runs have no cache. The saving is gone when that share rises b
 
 ### 13.3 In what order
 
-1. Merge #12050.
+1. Merge the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)).
 2. Stop saving the ARM64 nightly's entry (in craft-common-actions), or make it useful.
 3. Merge this proposal.
 4. Watch the share of runs without a cache for a week. Above 10%, revert: it is one commit.
@@ -596,7 +596,7 @@ The gate can be faster without testing less. But the cache is now part of the pr
 **The main direction is the Printing workflow.** About half of the pull requests start it, and for them it, and not the gate, decides how long the wait is. This study points to where to begin:
 
 1. **The second build on Windows.** Printing compiles the engine again, for 5 to 13.5 minutes, to run 17 tests that take less than a second.
-2. **Its cache.** The Windows entry was evicted, which led to runs of 90 minutes that were cancelled at their limit. #12050 deals with that.
+2. **Its cache.** The Windows entry was evicted, which led to runs of 90 minutes that were cancelled at their limit. An open pull request deals with that ([#12050](https://github.com/storytold/wordcraft/pull/12050)).
 3. **The same rolling entry.** It compiles its workspace crates in every run as well. The budget of section 13 has no room for two more large entries, so this needs a design of its own.
 4. **macOS.** It is the runner with the fewest parallel jobs: 5 on GitHub's Free and Team plans [[2]](#references).
 
@@ -638,7 +638,7 @@ It takes under a minute. The seed is fixed. The study used Python 3.14, NumPy 2.
 
 To repeat the experiment: fork the repository, keep only the `CI` workflow active, push one branch with today's `ci.yml` and one with the proposal, each with `cache-save-on-dispatch: true`, run `CI` by hand once on each, and open the same change against both.
 
-Some numbers come from work outside these files: the six cache episodes (keys read from the logs), the sizes of the cache entries (GitHub's cache list on 25 December, and #12050 for the Windows entry), the simulation and the backtest of test selection, and the times of Printing (12 runs).
+Some numbers come from work outside these files: the six cache episodes (keys read from the logs), the sizes of the cache entries (GitHub's cache list on 25 December, and the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)) for the Windows entry), the simulation and the backtest of test selection, and the times of Printing (12 runs).
 
 ## Appendix B. All 80 runs
 

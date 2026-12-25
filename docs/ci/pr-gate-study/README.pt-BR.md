@@ -24,7 +24,7 @@ produção, o modelo indica 4,9 minutos por run (3,4 a 6,4), ou 206 horas de run
 
 **Conclusão.** A proposta funciona, e o risco dela não é velocidade, é espaço. A entrada de cache tem 3,14 GB, contra 1,71 GB, num repositório que já perdeu o cache cinco vezes
 em 21 dias, muito provavelmente por causa do limite de 10 GB do GitHub. Ela não deve ser mergeada antes da
-[#12050](https://github.com/storytold/wordcraft/pull/12050), e a entrada sem uso do Windows ARM64 também deveria sair.
+correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)), e a entrada sem uso do Windows ARM64 também deveria sair.
 
 ## Sumário
 
@@ -76,8 +76,8 @@ O gate mudou de comportamento duas vezes pouco antes do período, então os runs
 
 | Merge (UTC) | Mudança | Efeito |
 |---|---|---|
-| 3 de dezembro, 23:20 | a etapa wasm também checa os alvos de teste (#8735) | uma etapa mais longa em todo run |
-| 4 de dezembro, 16:15 | os runs da `main` esperam a vez, com 30 minutos de intervalo (craft-common-actions#476) | muda os runs da `main` |
+| 3 de dezembro, 23:20 | a etapa wasm também checa os alvos de teste ([#8735](https://github.com/storytold/wordcraft/pull/8735)) | uma etapa mais longa em todo run |
+| 4 de dezembro, 16:15 | os runs da `main` esperam a vez, com 30 minutos de intervalo ([craft-common-actions#476](https://github.com/storytold/craft-common-actions/pull/476)) | muda os runs da `main` |
 
 Por isso, o estudo começa em **5 de dezembro de 2026**. As etapas, o perfil de compilação e os inputs do `ci.yml` ficaram iguais até 25 de dezembro, exceto o commit fixado
 das fontes. O gate compartilhado recebeu outras atualizações nesse período. Pelos títulos, são correções e opções que o WordCraft não usa, e não testamos cada uma.
@@ -176,7 +176,7 @@ Uma revisão anterior deste CI precisou estimar, porque tratou o gate como uma e
 
 ### 3.3 Como são as falhas
 
-A auditoria falha raramente: 2 dos 433 jobs do gate que falharam. As duas falhas estavam certas. Um pull request mostrava uma data em inglês numa interface traduzida. O outro dava o mesmo
+A auditoria falha raramente: 2 dos 433 jobs do gate que falharam. As duas falhas estavam certas. Um pull request ([#11397](https://github.com/storytold/wordcraft/pull/11397)) mostrava uma data em inglês numa interface traduzida. O outro ([#8297](https://github.com/storytold/wordcraft/pull/8297)) dava o mesmo
 identificador a dois controles, um defeito que não tem relação com tradução e que a auditoria encontrou porque abre tudo.
 
 Os autores esperaram cerca de 47 e 28 minutos, porque a auditoria começa depois de todos os outros testes. Um teste que começa tarde avisa tarde.
@@ -198,10 +198,10 @@ O histórico deles é uma lista de armadilhas, e ela moldou o desenho:
 
 | Incidente | Lição aplicada aqui |
 |---|---|
-| O photocraft salvou uma entrada de 7 GB sem poda, que expulsou cerca de 7,7 GB de outras (craft-common-actions#306) | registrar o que o build usou e podar a entrada para conter só isso |
-| O vectorcraft chegou a 12,28 GB com duas entradas rolantes ao mesmo tempo (craft-common-actions#526) | apagar a entrada substituída assim que a nova é salva |
+| O photocraft salvou uma entrada de 7 GB sem poda, que expulsou cerca de 7,7 GB de outras ([craft-common-actions#306](https://github.com/storytold/craft-common-actions/issues/306)) | registrar o que o build usou e podar a entrada para conter só isso |
+| O vectorcraft chegou a 12,28 GB com duas entradas rolantes ao mesmo tempo ([craft-common-actions#526](https://github.com/storytold/craft-common-actions/pull/526)) | apagar a entrada substituída assim que a nova é salva |
 | O photocraft viu que quase nenhum pull request conseguia reaproveitar os executáveis de teste da interface | deixar esses executáveis fora da entrada |
-| O vectorcraft recompilou tudo quando um build nomeou só alguns crates, porque o Cargo resolveu outras features (vectorcraft#12289) | sempre compilar o workspace inteiro |
+| O vectorcraft recompilou tudo quando um build nomeou só alguns crates, porque o Cargo resolveu outras features ([vectorcraft#12289](https://github.com/storytold/vectorcraft/pull/12289)) | sempre compilar o workspace inteiro |
 
 Comparar os apps antes e depois dessas mudanças dá resultados mistos, porque os repositórios cresceram e outras mudanças entraram ao mesmo tempo. É por isso que este estudo usa um experimento controlado.
 
@@ -523,12 +523,12 @@ O GitHub inclui 10 GB de cache por repositório [[4]](#referências). O WordCraf
 |---|---:|
 | 25 de dezembro, como listado (a entrada do Windows tinha se perdido) | 8,7 GB |
 | Com a entrada do Windows de volta | **10,8 GB** |
-| Com a [#12050](https://github.com/storytold/wordcraft/pull/12050), que elimina as entradas de lint do Printing | 8,5 GB |
-| A proposta **sem** a #12050 | **12,2 GB** |
-| A proposta com a #12050 | 9,9 GB |
+| Com a correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)), que elimina as entradas de lint do Printing | 8,5 GB |
+| A proposta **sem** essa correção ([#12050](https://github.com/storytold/wordcraft/pull/12050)) | **12,2 GB** |
+| A proposta com essa correção ([#12050](https://github.com/storytold/wordcraft/pull/12050)) | 9,9 GB |
 | ... e sem a entrada do build noturno do Windows ARM64 | **7,9 GB** |
 
-Sozinha, a proposta não cabe. Com a #12050, cabe por 0,1 GB, o que não é margem nenhuma. O build noturno do ARM64 salva 2,0 GB toda noite e não encontrou cache em nenhuma das últimas oito noites, então a entrada dele hoje não serve a ninguém.
+Sozinha, a proposta não cabe. Com a correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)), cabe por 0,1 GB, o que não é margem nenhuma. O build noturno do ARM64 salva 2,0 GB toda noite e não encontrou cache em nenhuma das últimas oito noites, então a entrada dele hoje não serve a ninguém.
 
 Há também um pico breve: cada run da `main` salva a entrada nova antes de apagar a antiga, o que ocupa outros 3,1 GB por um momento. Mesmo na melhor linha, isso dá 11,0 GB. O GitHub expulsa primeiro as entradas que estão há mais tempo sem uso, que seriam as dos builds noturnos, e não as dos pull requests. Isso é uma expectativa, não uma medição.
 
@@ -544,7 +544,7 @@ Hoje, 2,6% dos runs não têm cache. A economia acaba quando essa parcela sobe *
 
 ### 13.3 Em que ordem
 
-1. Fazer o merge da #12050.
+1. Fazer o merge da correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)).
 2. Parar de salvar a entrada do build noturno do ARM64 (no craft-common-actions), ou torná-la útil.
 3. Fazer o merge desta proposta.
 4. Acompanhar por uma semana a parcela de runs sem cache. Acima de 10%, reverter: é um commit só.
@@ -594,7 +594,7 @@ O gate pode ser mais rápido sem testar menos. Mas o cache agora faz parte da in
 **A direção principal é o workflow Printing.** Cerca de metade dos pull requests o dispara, e para eles é ele, e não o gate, que define a duração da espera. Este estudo indica por onde começar:
 
 1. **A segunda compilação no Windows.** O Printing compila o engine de novo, por 5 a 13,5 minutos, para rodar 17 testes que levam menos de um segundo.
-2. **O cache dele.** A entrada do Windows foi expulsa, o que levou a runs de 90 minutos cancelados no limite. A #12050 trata disso.
+2. **O cache dele.** A entrada do Windows foi expulsa, o que levou a runs de 90 minutos cancelados no limite. Um pull request aberto trata disso ([#12050](https://github.com/storytold/wordcraft/pull/12050)).
 3. **A mesma entrada rolante.** Ele também compila os crates do workspace em todo run. O orçamento da seção 13 não tem espaço para mais duas entradas grandes, então isso precisa de um desenho próprio.
 4. **O macOS.** É o runner com menos jobs em paralelo: 5 nos planos Free e Team do GitHub [[2]](#referências).
 
@@ -636,7 +636,7 @@ Leva menos de um minuto. A semente é fixa. O estudo usou Python 3.14, NumPy 2.5
 
 Para repetir o experimento: faça um fork do repositório, deixe só o workflow `CI` ativo, envie uma branch com o `ci.yml` atual e outra com a proposta, cada uma com `cache-save-on-dispatch: true`, rode o `CI` manualmente uma vez em cada uma e abra a mesma mudança contra as duas.
 
-Alguns números vêm de trabalho fora destes arquivos: os seis episódios de cache (chaves lidas dos logs), os tamanhos das entradas (a lista de cache do GitHub em 25 de dezembro, e a #12050 para a entrada do Windows), a simulação e o teste retroativo da seleção de testes, e os tempos do Printing (12 runs).
+Alguns números vêm de trabalho fora destes arquivos: os seis episódios de cache (chaves lidas dos logs), os tamanhos das entradas (a lista de cache do GitHub em 25 de dezembro, e a correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)) para a entrada do Windows), a simulação e o teste retroativo da seleção de testes, e os tempos do Printing (12 runs).
 
 ## Apêndice B. Os 80 runs
 
