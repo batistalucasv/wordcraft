@@ -1,6 +1,6 @@
 # Compiling only what changed: a controlled study of WordCraft's pull request gate
 
-*Technical report, 25 December 2026. Data, scripts and figures are in this folder; [`analysis.py`](analysis.py) prints every
+*Technical report, 25 December 2026. [Versão em português](README.pt-BR.md). Data, scripts and figures are in this folder; [`analysis.py`](analysis.py) prints every
 number below.*
 
 ## Abstract
