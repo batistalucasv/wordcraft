@@ -1,0 +1,1499 @@
+pull_request,changes_lockfile,crates_changed,crates_reached
+12054,0,ui-egui,ui-egui web wordcraft
+10015,1,validate,cli validate
+12052,0,ui-egui,ui-egui web wordcraft
+12039,0,ui-egui,ui-egui web wordcraft
+12053,0,ui-egui,ui-egui web wordcraft
+6084,0,doc formats,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12038,0,ui-egui web wordcraft,ui-egui web wordcraft
+10776,0,validate,cli validate
+12050,0,,
+8462,1,doc engine layout mcp render ui-egui wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12049,0,cli engine geom mcp render ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+12047,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+12048,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12046,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12044,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10518,1,doc docx ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12045,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12041,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+4408,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11892,0,validate,cli validate
+10219,0,validate,cli validate
+11248,0,,
+10781,0,ui-egui web,ui-egui web wordcraft
+11573,0,,
+10674,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10716,1,engine fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11623,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11849,0,validate,cli validate
+11657,0,validate,cli validate
+7963,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+7962,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+12037,1,,
+11814,1,,
+11973,0,doc docx engine layout pdf ui-egui wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5777,1,,
+12036,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11701,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+12034,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11987,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11992,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11959,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11975,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12033,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11159,0,validate,cli validate
+10617,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10600,0,validate,cli validate
+11699,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5791,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+12032,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+12031,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12030,0,cli doc formats,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12029,0,doc docx engine fonts layout ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+12028,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5139,0,doc docx engine fonts layout ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+12027,0,validate,cli validate
+3378,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+12025,1,cli fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+8303,0,validate,cli validate
+12023,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8874,0,validate,cli validate
+12018,0,validate,cli validate
+12021,0,validate,cli validate
+12020,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11986,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6843,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10779,0,validate,cli validate
+12019,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11655,0,validate,cli validate
+12015,0,ui-egui,ui-egui web wordcraft
+12016,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12000,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12001,0,ui-egui,ui-egui web wordcraft
+11998,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6678,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+12014,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11982,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12006,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+12012,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11951,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+12011,0,ui-egui,ui-egui web wordcraft
+12010,0,validate,cli validate
+12009,1,engine,cli engine mcp ui-egui web wordcraft zotero
+8073,0,validate,cli validate
+8272,0,validate,cli validate
+12008,0,engine,cli engine mcp ui-egui web wordcraft zotero
+12005,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11728,1,engine formats ui-egui,cli engine formats mcp ui-egui web wordcraft zotero
+5206,0,doc docx render ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+12002,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11723,1,cli engine formats ui-egui,cli engine formats mcp ui-egui web wordcraft zotero
+12004,0,ui-egui,ui-egui web wordcraft
+11756,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6582,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6141,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11999,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+8015,0,validate,cli validate
+11996,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11995,0,ui-egui,ui-egui web wordcraft
+11991,0,ui-egui,ui-egui web wordcraft
+11994,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11993,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11961,1,cli engine,cli engine mcp ui-egui web wordcraft zotero
+11990,0,ui-egui,ui-egui web wordcraft
+11877,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11989,0,ui-egui,ui-egui web wordcraft
+11542,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11794,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11988,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11956,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11527,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11985,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11563,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11548,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8204,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+8152,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11981,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11964,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+11879,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3923,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11516,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11980,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11914,0,engine,cli engine mcp ui-egui web wordcraft zotero
+4635,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11566,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11344,0,ui-egui,ui-egui web wordcraft
+11966,0,ui-egui web,ui-egui web wordcraft
+11979,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11965,0,mcp,cli mcp
+11963,0,ui-egui,ui-egui web wordcraft
+11962,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11978,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11944,0,ui-egui,ui-egui web wordcraft
+11977,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11958,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11974,0,engine,cli engine mcp ui-egui web wordcraft zotero
+2204,0,doc docx engine layout pdf render ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11972,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11952,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11971,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6404,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6406,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11581,0,ui-egui wordcraft,ui-egui web wordcraft
+11969,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11968,0,wordcraft,wordcraft
+11608,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5249,0,ui-egui,ui-egui web wordcraft
+11967,0,ui-egui,ui-egui web wordcraft
+4907,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+11257,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5445,0,ui-egui,ui-egui web wordcraft
+9689,0,cli formats,cli engine formats mcp ui-egui web wordcraft zotero
+10097,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+9966,0,ui-egui,ui-egui web wordcraft
+8919,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11950,0,ui-egui,ui-egui web wordcraft
+8297,1,cli doc docx engine ui-egui web wordcraft xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+5570,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+8137,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11953,0,ui-egui,ui-egui web wordcraft
+11946,0,ui-egui web,ui-egui web wordcraft
+11949,0,ui-egui,ui-egui web wordcraft
+11948,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11947,0,ui-egui,ui-egui web wordcraft
+4633,0,zotero,cli ui-egui web wordcraft zotero
+11943,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8854,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+4525,0,web,web
+11764,0,ui-egui,ui-egui web wordcraft
+11942,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3065,0,ui-egui,ui-egui web wordcraft
+7077,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+11926,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11906,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5435,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11933,0,ui-egui,ui-egui web wordcraft
+11929,0,mcp,cli mcp
+11924,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11934,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11935,0,ui-egui,ui-egui web wordcraft
+11918,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11885,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11927,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11887,0,ui-egui,ui-egui web wordcraft
+11854,0,ui-egui,ui-egui web wordcraft
+11921,0,engine,cli engine mcp ui-egui web wordcraft zotero
+1000,0,,
+11923,0,web,web
+7105,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+2272,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+11913,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5990,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11912,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11907,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10054,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11905,0,validate,cli validate
+11870,1,cli engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+11896,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11894,0,ui-egui,ui-egui web wordcraft
+4028,0,ui-egui,ui-egui web wordcraft
+3524,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3523,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3498,0,engine,cli engine mcp ui-egui web wordcraft zotero
+2369,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+11884,0,layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11899,0,ui-egui,ui-egui web wordcraft
+11853,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11852,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3825,0,cli doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10166,0,ui-egui,ui-egui web wordcraft
+11874,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11883,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+11880,0,doc docx engine ui-egui web wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11848,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+1420,0,ui-egui,ui-egui web wordcraft
+6490,0,ui-egui,ui-egui web wordcraft
+11876,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11871,0,validate,cli validate
+11568,0,layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11808,0,ui-egui,ui-egui web wordcraft
+11800,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10619,0,doc docx engine ui-egui web wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11869,0,,
+10032,0,ui-egui,ui-egui web wordcraft
+11873,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8679,0,engine fonts ui-egui wordcraft,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11868,0,ui-egui,ui-egui web wordcraft
+11875,0,ui-egui wordcraft,ui-egui web wordcraft
+11559,0,ui-egui wordcraft,ui-egui web wordcraft
+11846,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11872,0,validate,cli validate
+10725,0,validate,cli validate
+11867,0,ui-egui,ui-egui web wordcraft
+11866,0,ui-egui,ui-egui web wordcraft
+10050,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11860,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11850,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11863,0,wordcraft,wordcraft
+11293,0,wordcraft,wordcraft
+11859,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+9532,1,cli doc engine geom layout,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+11857,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11856,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11544,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11263,0,wordcraft,wordcraft
+11851,0,ui-egui,ui-egui web wordcraft
+11556,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6380,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+6122,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10249,0,validate,cli validate
+11847,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+10151,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11845,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7369,1,ui-egui wordcraft,ui-egui web wordcraft
+6865,1,ui-egui wordcraft,ui-egui web wordcraft
+6864,1,ui-egui wordcraft,ui-egui web wordcraft
+11840,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+9001,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8607,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+11837,0,ui-egui,ui-egui web wordcraft
+11839,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11835,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10278,0,ui-egui,ui-egui web wordcraft
+6142,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11836,0,ui-egui,ui-egui web wordcraft
+11823,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11820,0,ui-egui,ui-egui web wordcraft
+4649,1,cli engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11827,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11831,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11829,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10044,0,layout pdf render ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+8606,0,engine wordcraft,cli engine mcp ui-egui web wordcraft zotero
+5098,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+6092,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11190,0,validate,cli validate
+8243,1,cli validate,cli validate
+8281,0,validate,cli validate
+11789,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11821,0,ui-egui,ui-egui web wordcraft
+7924,0,validate,cli validate
+10420,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6794,0,ui-egui,ui-egui web wordcraft
+2719,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10120,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10633,0,engine formats zotero,cli engine formats mcp ui-egui web wordcraft zotero
+10461,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10399,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11770,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11819,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11805,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10426,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8601,0,ui-egui,ui-egui web wordcraft
+11204,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+3336,0,ui-egui,ui-egui web wordcraft
+11762,0,doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11423,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8199,0,wordcraft,wordcraft
+11696,1,,
+11807,0,ui-egui,ui-egui web wordcraft
+11738,0,ui-egui,ui-egui web wordcraft
+11698,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10680,0,cli engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5283,0,engine fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11771,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11801,0,ui-egui,ui-egui web wordcraft
+6857,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+2405,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+5764,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11791,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6808,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+3996,0,doc docx engine fonts layout ui-egui validate wordcraft,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui validate web wordcraft zotero
+11798,0,ui-egui,ui-egui web wordcraft
+6746,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11792,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+9856,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11790,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11788,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11784,0,ui-egui,ui-egui web wordcraft
+11295,0,ui-egui,ui-egui web wordcraft
+11773,0,ui-egui,ui-egui web wordcraft
+2695,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+8096,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11769,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8010,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+7917,1,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11772,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11680,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11694,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11518,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11763,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5767,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11766,1,,
+10939,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11758,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11721,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+10382,1,doc docx engine formats ui-egui web wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11765,0,render,cli engine mcp render ui-egui web wordcraft zotero
+11258,1,xtask,xtask
+11760,0,ui-egui,ui-egui web wordcraft
+11757,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5772,0,doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11759,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+2901,0,engine,cli engine mcp ui-egui web wordcraft zotero
+7762,0,ui-egui,ui-egui web wordcraft
+11734,0,ui-egui,ui-egui web wordcraft
+11733,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11739,0,ui-egui,ui-egui web wordcraft
+10301,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+10144,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11731,0,ui-egui,ui-egui web wordcraft
+7966,0,ui-egui,ui-egui web wordcraft
+11729,0,engine,cli engine mcp ui-egui web wordcraft zotero
+7469,0,ui-egui,ui-egui web wordcraft
+11162,0,engine,cli engine mcp ui-egui web wordcraft zotero
+2079,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+8737,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+10576,0,ui-egui,ui-egui web wordcraft
+6657,0,engine mcp,cli engine mcp ui-egui web wordcraft zotero
+11397,1,ui-egui,ui-egui web wordcraft
+9275,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5451,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+5454,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5431,0,zotero,cli ui-egui web wordcraft zotero
+9326,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8611,0,engine fonts layout ui-egui web,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10031,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10055,1,engine geom layout pdf render ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10892,0,ui-egui,ui-egui web wordcraft
+5336,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11717,0,,
+7996,1,fonts wordcraft,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+5420,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+6611,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+4920,1,docx engine formats,cli docx engine formats mcp ui-egui web wordcraft zotero
+5341,0,,
+11722,0,xtask,xtask
+10173,0,ui-egui,ui-egui web wordcraft
+8820,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6485,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6640,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11420,0,ui-egui,ui-egui web wordcraft
+6586,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6594,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6646,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7636,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6665,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6606,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6659,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7009,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+4638,0,doc fonts layout,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+6580,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6489,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5707,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8159,0,ui-egui,ui-egui web wordcraft
+11688,1,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8306,0,ui-egui,ui-egui web wordcraft
+10005,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+8012,0,ui-egui,ui-egui web wordcraft
+11716,0,validate,cli validate
+2502,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+4901,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11707,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3506,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+3465,0,engine geom ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+3462,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+3472,0,doc layout pdf,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11708,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11714,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6470,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11704,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11713,0,doc layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6649,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11712,0,ui-egui,ui-egui web wordcraft
+6674,0,ui-egui,ui-egui web wordcraft
+11700,0,ui-egui,ui-egui web wordcraft
+5417,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+2815,0,cli engine formats ui-egui web wordcraft,cli engine formats mcp ui-egui web wordcraft zotero
+11702,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7993,0,layout render ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11697,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+8133,0,ui-egui,ui-egui web wordcraft
+1911,0,ui-egui,ui-egui web wordcraft
+3878,1,cli engine pdf ui-egui wordcraft,cli engine mcp pdf ui-egui web wordcraft zotero
+1493,1,cli doc engine layout mcp pdf ui-egui wordcraft xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+6295,0,wordcraft,wordcraft
+8368,0,ui-egui,ui-egui web wordcraft
+7919,1,doc docx engine fonts layout pdf render,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+7918,1,doc docx engine pdf,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7920,1,doc docx engine pdf,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7921,1,doc docx engine fonts layout pdf render,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+8967,0,wordcraft,wordcraft
+11560,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10891,0,ui-egui,ui-egui web wordcraft
+5808,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5789,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11679,1,,
+4652,1,doc ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11693,1,doc ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11333,1,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11135,1,doc docx engine formats ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11412,0,engine,cli engine mcp ui-egui web wordcraft zotero
+7654,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+9121,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10302,0,ui-egui,ui-egui web wordcraft
+9117,0,ui-egui,ui-egui web wordcraft
+8759,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+11286,1,ui-egui wordcraft,ui-egui web wordcraft
+9132,0,ui-egui,ui-egui web wordcraft
+6166,1,engine ui-egui wordcraft xtask,cli engine mcp ui-egui web wordcraft xtask zotero
+8264,1,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10064,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3539,0,ui-egui,ui-egui web wordcraft
+3505,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11691,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11652,0,validate,cli validate
+11646,0,validate,cli validate
+11197,0,,
+10773,0,validate,cli validate
+10174,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10122,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6236,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+4636,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+2876,0,ui-egui,ui-egui web wordcraft
+5799,1,xtask,xtask
+11684,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11677,0,ui-egui,ui-egui web wordcraft
+8106,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11071,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3458,1,cli engine pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+2120,1,cli engine pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+11683,1,engine ui-egui xtask,cli engine mcp ui-egui web wordcraft xtask zotero
+7087,1,ui-egui wordcraft,ui-egui web wordcraft
+10123,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6885,0,ui-egui,ui-egui web wordcraft
+6996,0,ui-egui,ui-egui web wordcraft
+7659,1,ui-egui wordcraft,ui-egui web wordcraft
+11662,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+11234,1,,
+10129,0,wordcraft,wordcraft
+10124,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11666,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11637,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11668,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11650,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11630,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11636,0,doc docbin docx engine layout pdf ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11610,0,ui-egui,ui-egui web wordcraft
+11619,1,cli geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+11644,0,ui-egui,ui-egui web wordcraft
+11664,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11669,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11663,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11659,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11635,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11654,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11629,0,web,web
+6866,0,ui-egui,ui-egui web wordcraft
+6998,0,ui-egui,ui-egui web wordcraft
+8266,0,,
+5695,1,doc docx engine formats layout pdf ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+1713,1,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10131,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10132,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10127,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10126,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10125,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11651,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11665,0,engine,cli engine mcp ui-egui web wordcraft zotero
+4469,0,ui-egui wordcraft,ui-egui web wordcraft
+11660,0,doc engine layout validate,cli doc docbin docx engine formats layout mcp pdf render ui-egui validate web wordcraft zotero
+11661,0,,
+11649,0,validate,cli validate
+11640,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11658,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11653,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11643,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8278,0,ui-egui,ui-egui web wordcraft
+11641,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11648,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11639,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5991,1,cli doc docx engine layout pdf render ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10953,0,,
+11647,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11632,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11638,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11645,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11634,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11633,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11631,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11618,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+11613,0,cli engine,cli engine mcp ui-egui web wordcraft zotero
+3552,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10604,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11612,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5209,0,doc docx engine formats layout ui-egui wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10181,1,ui-egui web wordcraft,ui-egui web wordcraft
+11628,0,ui-egui,ui-egui web wordcraft
+11621,0,ui-egui,ui-egui web wordcraft
+10046,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8244,0,validate,cli validate
+11627,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11622,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10784,0,validate,cli validate
+6740,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6741,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6744,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11614,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11611,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+10827,0,ui-egui,ui-egui web wordcraft
+11405,0,ui-egui,ui-egui web wordcraft
+7710,0,,
+11609,0,ui-egui,ui-egui web wordcraft
+6783,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10778,0,validate,cli validate
+10295,0,cli doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+3855,0,ui-egui,ui-egui web wordcraft
+7664,0,ui-egui,ui-egui web wordcraft
+7001,0,ui-egui,ui-egui web wordcraft
+11382,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10742,0,validate,cli validate
+11607,0,cli,cli
+6227,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11020,0,ui-egui,ui-egui web wordcraft
+11604,1,cli,cli
+11597,0,engine geom ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+4993,1,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero
+11512,0,engine formats ui-egui,cli engine formats mcp ui-egui web wordcraft zotero
+11601,1,xtask,xtask
+11598,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5676,1,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero
+8843,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11398,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+1877,0,ui-egui wordcraft,ui-egui web wordcraft
+11520,0,validate,cli validate
+11588,0,ui-egui,ui-egui web wordcraft
+10013,0,ui-egui,ui-egui web wordcraft
+10847,0,ui-egui,ui-egui web wordcraft
+11372,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11596,0,ui-egui,ui-egui web wordcraft
+11538,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11501,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11541,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11513,0,cli engine,cli engine mcp ui-egui web wordcraft zotero
+11507,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11585,0,ui-egui,ui-egui web wordcraft
+8166,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11589,0,ui-egui,ui-egui web wordcraft
+11594,0,wordcraft,wordcraft
+11592,0,wordcraft,wordcraft
+11411,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+3026,0,ui-egui,ui-egui web wordcraft
+11586,0,ui-egui,ui-egui web wordcraft
+11079,0,ui-egui,ui-egui web wordcraft
+3311,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+5429,0,mcp,cli mcp
+11584,0,doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11577,0,,
+2743,0,doc docx engine layout pdf render ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10757,0,web,web
+7745,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11582,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11299,0,ui-egui,ui-egui web wordcraft
+11580,0,ui-egui,ui-egui web wordcraft
+11578,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10948,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6061,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11300,0,ui-egui,ui-egui web wordcraft
+11301,0,ui-egui,ui-egui web wordcraft
+11358,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5792,0,,
+11023,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6392,0,ui-egui,ui-egui web wordcraft
+10128,0,ui-egui,ui-egui web wordcraft
+11212,0,validate,cli validate
+11391,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11571,0,cli engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11565,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11564,0,ui-egui,ui-egui web wordcraft
+10975,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10408,0,,
+11569,0,cli engine layout web,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11525,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+11558,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11553,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11545,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11567,0,cli engine layout web,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11317,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11555,0,cli,cli
+11532,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11373,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10951,0,ui-egui,ui-egui web wordcraft
+11276,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11384,0,ui-egui,ui-egui web wordcraft
+11430,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11046,0,,
+11424,0,ui-egui,ui-egui web wordcraft
+11265,0,ui-egui wordcraft,ui-egui web wordcraft
+11255,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11217,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+11376,0,ui-egui,ui-egui web wordcraft
+11269,0,ui-egui,ui-egui web wordcraft
+11185,0,,
+11543,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11201,0,,
+11359,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11431,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11177,0,ui-egui,ui-egui web wordcraft
+11562,0,cli engine layout web,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11213,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11375,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11205,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11141,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11233,0,ui-egui,ui-egui web wordcraft
+11235,0,ui-egui,ui-egui web wordcraft
+11236,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11018,0,ui-egui,ui-egui web wordcraft
+11546,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11486,0,ui-egui,ui-egui web wordcraft
+11261,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11446,0,validate,cli validate
+11155,0,validate,cli validate
+11336,0,ui-egui,ui-egui web wordcraft
+11198,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11554,0,cli,cli
+11552,0,web,web
+11550,0,,
+11549,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11557,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11171,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10418,0,,
+11547,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11539,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11551,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11561,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10406,0,ui-egui,ui-egui web wordcraft
+11531,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11530,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10608,0,ui-egui,ui-egui web wordcraft
+11540,0,cli doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11526,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11524,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11529,0,cli doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11519,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11522,0,doc engine fonts layout,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+11521,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11528,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6083,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11517,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11514,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11203,0,,
+11515,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+2643,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11510,0,ui-egui,ui-egui web wordcraft
+11511,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10611,0,,
+11509,0,engine fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11508,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11489,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11490,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11493,0,validate,cli validate
+11498,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11499,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10404,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11506,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10407,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11495,1,engine ui-egui validate,cli engine mcp ui-egui validate web wordcraft zotero
+11494,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11485,0,ui-egui,ui-egui web wordcraft
+11487,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10749,0,validate,cli validate
+11488,1,ui-egui,ui-egui web wordcraft
+11492,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11491,0,ui-egui,ui-egui web wordcraft
+11006,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11016,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11019,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11031,0,ui-egui,ui-egui web wordcraft
+11036,0,engine layout ui-egui zotero,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11096,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11104,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11136,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11143,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11146,0,ui-egui wordcraft,ui-egui web wordcraft
+11151,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+11158,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11163,0,validate,cli validate
+11164,0,ui-egui web,ui-egui web wordcraft
+11167,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11200,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11484,0,zotero,cli ui-egui web wordcraft zotero
+11210,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11211,0,ui-egui,ui-egui web wordcraft
+11445,0,zotero,cli ui-egui web wordcraft zotero
+11438,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10147,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11169,0,engine pdf ui-egui,cli engine mcp pdf ui-egui web wordcraft zotero
+11182,0,ui-egui,ui-egui web wordcraft
+11221,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11172,0,ui-egui,ui-egui web wordcraft
+11227,0,ui-egui,ui-egui web wordcraft
+11186,0,ui-egui,ui-egui web wordcraft
+11229,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11208,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11188,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11232,0,layout render ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11266,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11267,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11271,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11291,0,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11355,0,validate,cli validate
+11356,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11357,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11381,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11374,0,web,web
+11388,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11426,0,zotero,cli ui-egui web wordcraft zotero
+11425,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11429,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10813,0,ui-egui,ui-egui web wordcraft
+10821,0,ui-egui,ui-egui web wordcraft
+11225,0,ui-egui,ui-egui web wordcraft
+6662,0,layout pdf render ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10819,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+10515,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10986,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10069,1,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+8490,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11418,0,cli doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10594,0,cli doc docx engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11417,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+9985,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10644,0,ui-egui,ui-egui web wordcraft
+10769,0,doc docbin docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10774,0,ui-egui,ui-egui web wordcraft
+11416,0,ui-egui,ui-egui web wordcraft
+8265,0,ui-egui,ui-egui web wordcraft
+11413,0,ui-egui,ui-egui web wordcraft
+3072,0,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11407,0,validate,cli validate
+10744,0,ui-egui,ui-egui web wordcraft
+2422,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11404,0,ui-egui wordcraft zotero,cli ui-egui web wordcraft zotero
+5891,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11401,0,validate zotero,cli ui-egui validate web wordcraft zotero
+11390,0,zotero,cli ui-egui web wordcraft zotero
+11400,0,validate,cli validate
+11399,0,fonts layout validate,cli engine fonts layout mcp pdf render ui-egui validate web wordcraft zotero
+4645,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10740,0,validate,cli validate
+3388,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11396,0,fonts layout ui-egui validate,cli engine fonts layout mcp pdf render ui-egui validate web wordcraft zotero
+8686,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+6189,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11395,0,layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+5455,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5418,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+11393,0,ui-egui,ui-egui web wordcraft
+9357,0,ui-egui,ui-egui web wordcraft
+10974,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11392,0,,
+10180,0,,
+11383,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11377,0,ui-egui,ui-egui web wordcraft
+11380,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11379,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11378,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10454,0,engine,cli engine mcp ui-egui web wordcraft zotero
+9789,0,ui-egui,ui-egui web wordcraft
+7884,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6916,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10803,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10738,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+4526,0,web,web
+8114,1,docx engine,cli docx engine formats mcp ui-egui web wordcraft zotero
+6417,0,,
+11022,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10846,0,ui-egui web,ui-egui web wordcraft
+10671,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6389,0,ui-egui,ui-egui web wordcraft
+2384,0,docx engine ui-egui,cli docx engine formats mcp ui-egui web wordcraft zotero
+2372,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+2356,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+1715,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11348,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11321,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11346,0,doc engine fonts layout pdf,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+11215,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11345,0,doc engine fonts layout pdf validate,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui validate web wordcraft zotero
+11315,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11337,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11325,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11319,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11343,0,layout pdf validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11313,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+11223,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11270,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11342,0,layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11341,0,ui-egui validate,cli ui-egui validate web wordcraft
+11259,0,validate,cli validate
+11340,0,ui-egui,ui-egui web wordcraft
+11256,0,ui-egui,ui-egui web wordcraft
+11220,0,ui-egui,ui-egui web wordcraft
+11216,0,ui-egui,ui-egui web wordcraft
+11339,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+9050,0,,
+11195,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11184,0,ui-egui,ui-egui web wordcraft
+11335,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11329,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11334,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11330,0,ui-egui,ui-egui web wordcraft
+11338,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11332,0,engine ui-egui validate,cli engine mcp ui-egui validate web wordcraft zotero
+11331,0,ui-egui validate,cli ui-egui validate web wordcraft
+11152,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11326,0,layout validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11153,0,validate,cli validate
+11327,0,validate,cli validate
+11324,0,layout validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11323,0,layout validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11154,0,validate,cli validate
+11150,0,validate,cli validate
+11322,0,engine layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11149,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11148,0,validate,cli validate
+11320,0,engine layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11318,0,engine layout pdf ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11316,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11106,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11142,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11314,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11312,0,engine pdf ui-egui,cli engine mcp pdf ui-egui web wordcraft zotero
+11147,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+11310,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11139,0,ui-egui,ui-egui web wordcraft
+11309,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11083,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11308,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11144,0,ui-egui,ui-egui web wordcraft
+11161,0,ui-egui,ui-egui web wordcraft
+11311,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11082,0,ui-egui,ui-egui web wordcraft
+11078,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11307,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11137,0,ui-egui,ui-egui web wordcraft
+11084,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11196,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11157,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11050,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11306,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11305,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11077,0,ui-egui,ui-egui web wordcraft
+11063,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11304,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11303,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10988,0,ui-egui,ui-egui web wordcraft
+7765,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10950,0,,
+11302,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7768,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11298,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5182,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10807,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11017,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5457,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11297,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11003,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11296,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11294,0,layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+5293,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7649,1,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11292,0,ui-egui validate,cli ui-egui validate web wordcraft
+10929,0,ui-egui,ui-egui web wordcraft
+10746,0,validate,cli validate
+11290,0,engine layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+10862,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11289,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11288,0,engine layout ui-egui validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11287,0,engine ui-egui validate,cli engine mcp ui-egui validate web wordcraft zotero
+6103,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10826,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10272,1,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10790,0,validate,cli validate
+360,1,doc docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11282,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11285,0,validate,cli validate
+10412,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11283,0,layout validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+10785,0,validate,cli validate
+11279,0,engine layout validate,cli engine layout mcp pdf render ui-egui validate web wordcraft zotero
+11278,0,engine validate,cli engine mcp ui-egui validate web wordcraft zotero
+6219,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+9837,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5675,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5181,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6002,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6112,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6197,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6652,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7140,1,doc docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7004,1,doc docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10783,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10700,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10692,0,validate,cli validate
+11275,0,engine fonts ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11273,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10717,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11272,0,ui-egui,ui-egui web wordcraft
+11274,0,engine fonts ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11008,0,ui-egui,ui-egui web wordcraft
+7766,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11002,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11000,0,ui-egui,ui-egui web wordcraft
+6244,0,doc docx,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+2212,0,doc engine formats layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+2092,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5137,0,,
+5986,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+6933,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+6922,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6920,0,ui-egui,ui-egui web wordcraft
+6854,0,cli engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5576,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5378,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+5186,0,ui-egui,ui-egui web wordcraft
+5063,0,ui-egui,ui-egui web wordcraft
+4766,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+4473,0,engine,cli engine mcp ui-egui web wordcraft zotero
+2655,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+2523,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+2022,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7927,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5394,1,,
+10880,0,,
+11246,0,ui-egui,ui-egui web wordcraft
+2488,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10872,1,,
+7915,1,cli,cli
+8438,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+11231,0,layout render,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5041,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+4565,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10758,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+8987,0,render,cli engine mcp render ui-egui web wordcraft zotero
+11230,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5600,0,doc engine formats,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11222,0,,
+8180,0,ui-egui,ui-egui web wordcraft
+8267,0,,
+5496,0,ui-egui,ui-egui web wordcraft
+4949,0,ui-egui,ui-egui web wordcraft
+11219,0,engine geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10889,0,geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10884,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11218,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8460,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+2305,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+2308,0,doc docx,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11209,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10065,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11206,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8051,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11202,0,render,cli engine mcp render ui-egui web wordcraft zotero
+8997,0,render,cli engine mcp render ui-egui web wordcraft zotero
+10246,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10690,0,ui-egui,ui-egui web wordcraft
+11189,0,engine fonts ui-egui wordcraft,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+9578,0,engine fonts ui-egui wordcraft,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+7655,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11168,0,web,web
+9851,0,web,web
+3778,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10100,1,ui-egui web wordcraft,ui-egui web wordcraft
+7089,0,engine render ui-egui,cli engine mcp render ui-egui web wordcraft zotero
+1172,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10466,0,ui-egui wordcraft,ui-egui web wordcraft
+10672,1,doc docx engine layout ui-egui zotero,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11134,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11133,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11131,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11130,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11129,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11128,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11127,0,engine fonts geom,cli doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui web wordcraft zotero
+11126,0,engine fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11125,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11124,0,ui-egui validate,cli ui-egui validate web wordcraft
+11123,0,validate,cli validate
+10911,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11121,0,doc docbin docx engine layout ui-egui validate,cli doc docbin docx engine formats layout mcp pdf render ui-egui validate web wordcraft zotero
+11120,0,doc docbin docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11119,0,doc docbin docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11118,0,doc docbin docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11117,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+11116,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11115,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11114,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11113,0,engine validate,cli engine mcp ui-egui validate web wordcraft zotero
+10678,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11112,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11110,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11108,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10675,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10666,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10652,0,ui-egui,ui-egui web wordcraft
+11107,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11105,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10667,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10662,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11103,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10629,0,,
+11098,0,engine fonts layout ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10658,0,ui-egui,ui-egui web wordcraft
+11095,0,engine fonts layout ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10651,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10578,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11094,0,engine fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11093,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+2936,1,cli xtask,cli xtask
+11092,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11091,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11089,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6937,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11087,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11086,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11021,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11007,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+11004,0,ui-egui,ui-egui web wordcraft
+11001,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10976,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10959,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10601,0,ui-egui,ui-egui web wordcraft
+11085,0,ui-egui,ui-egui web wordcraft
+11076,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7008,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11075,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10640,0,ui-egui,ui-egui web wordcraft
+10613,0,ui-egui,ui-egui web wordcraft
+11073,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11072,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10597,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11070,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7007,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11065,0,cli layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10647,0,cli,cli
+11061,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10588,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10631,0,ui-egui,ui-egui web wordcraft
+11059,0,ui-egui,ui-egui web wordcraft
+11058,0,ui-egui,ui-egui web wordcraft
+10627,0,ui-egui,ui-egui web wordcraft
+10626,0,ui-egui,ui-egui web wordcraft
+11057,0,ui-egui validate,cli ui-egui validate web wordcraft
+11056,0,ui-egui validate,cli ui-egui validate web wordcraft
+10605,0,ui-egui,ui-egui web wordcraft
+10468,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+11054,0,validate,cli validate
+11055,0,validate,cli validate
+10585,0,,
+10582,0,validate,cli validate
+11053,0,validate,cli validate
+11052,0,validate,cli validate
+11044,0,,
+11043,0,ui-egui,ui-egui web wordcraft
+10596,0,ui-egui,ui-egui web wordcraft
+11039,0,layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+11038,0,ui-egui wordcraft,ui-egui web wordcraft
+6881,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10595,0,ui-egui,ui-egui web wordcraft
+10590,0,ui-egui,ui-egui web wordcraft
+11035,0,ui-egui wordcraft xtask,ui-egui web wordcraft xtask
+10586,0,ui-egui,ui-egui web wordcraft
+11034,0,ui-egui wordcraft xtask,ui-egui web wordcraft xtask
+11033,0,ui-egui wordcraft xtask,ui-egui web wordcraft xtask
+10584,0,wordcraft,wordcraft
+10579,0,xtask,xtask
+11032,0,fonts ui-egui xtask,cli engine fonts layout mcp pdf render ui-egui web wordcraft xtask zotero
+4666,0,ui-egui wordcraft,ui-egui web wordcraft
+10577,0,ui-egui,ui-egui web wordcraft
+11030,0,engine fonts ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10575,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11029,0,engine fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+11028,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10539,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11027,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10538,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11026,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10413,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11025,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10536,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11024,0,ui-egui web,ui-egui web wordcraft
+10334,0,ui-egui web,ui-egui web wordcraft
+10444,0,,
+11013,0,engine layout ui-egui wordcraft,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10921,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10920,0,ui-egui,ui-egui web wordcraft
+10963,0,wordcraft,wordcraft
+10955,0,ui-egui,ui-egui web wordcraft
+10952,0,ui-egui,ui-egui web wordcraft
+10947,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10780,0,engine,cli engine mcp ui-egui web wordcraft zotero
+11009,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10483,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+1371,1,cli doc docx engine formats layout mcp ui-egui wordcraft xtask zotero,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+1751,1,ui-egui wordcraft,ui-egui web wordcraft
+6241,0,ui-egui,ui-egui web wordcraft
+6184,0,ui-egui,ui-egui web wordcraft
+6756,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+4905,0,doc engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10984,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5159,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10983,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6003,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+831,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+10982,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+9946,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10981,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10488,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+1386,0,,
+10978,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10980,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5458,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10868,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10792,0,validate,cli validate
+10968,0,docx engine ui-egui,cli docx engine formats mcp ui-egui web wordcraft zotero
+3821,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+10966,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10322,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10965,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10535,0,engine,cli engine mcp ui-egui web wordcraft zotero
+2586,1,cli doc docx engine ui-egui web wordcraft xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+10964,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5589,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+737,1,fonts ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+5815,0,ui-egui,ui-egui web wordcraft
+2010,1,doc docx engine formats pdf render ui-egui xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+813,1,cli engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+1942,0,ui-egui,ui-egui web wordcraft
+675,0,doc engine layout xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+3240,0,wordcraft,wordcraft
+3547,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+702,0,ui-egui,ui-egui web wordcraft
+723,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+528,0,ui-egui wordcraft,ui-egui web wordcraft
+4617,0,xtask,xtask
+1820,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5541,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+542,0,doc docx engine formats pdf render ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+398,1,doc docx engine fonts formats layout pdf ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+4016,0,ui-egui,ui-egui web wordcraft
+862,1,engine fonts ui-egui wordcraft,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+20,0,ui-egui wordcraft,ui-egui web wordcraft
+1689,1,fonts ui-egui,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+1563,1,ui-egui web wordcraft,ui-egui web wordcraft
+1781,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+405,0,web,web
+1797,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+3185,1,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5061,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+1866,1,xtask,xtask
+5372,0,wordcraft,wordcraft
+2235,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+3127,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+2953,0,engine formats ui-egui wordcraft,cli engine formats mcp ui-egui web wordcraft zotero
+2074,0,engine ui-egui web wordcraft,cli engine mcp ui-egui web wordcraft zotero
+6183,0,doc engine mcp ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5213,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+2296,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+5002,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+4571,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+2849,0,engine layout pdf ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10962,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10519,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+1486,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6173,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5782,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+7103,1,ui-egui,ui-egui web wordcraft
+6400,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5483,0,docx engine ui-egui,cli docx engine formats mcp ui-egui web wordcraft zotero
+10490,0,ui-egui wordcraft,ui-egui web wordcraft
+10960,0,ui-egui wordcraft,ui-egui web wordcraft
+10957,0,engine,cli engine mcp ui-egui web wordcraft zotero
+9728,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10840,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10885,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10954,0,cli mcp,cli mcp
+4730,0,cli,cli
+5225,0,ui-egui wordcraft,ui-egui web wordcraft
+10436,0,ui-egui,ui-egui web wordcraft
+10628,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10941,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10534,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10937,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10533,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10936,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10338,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10477,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10531,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10934,0,doc engine ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10932,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10931,0,engine formats layout,cli engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6957,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10928,0,engine formats geom layout ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10927,0,engine formats geom layout ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10529,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10528,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+10924,0,engine geom layout ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10526,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5325,1,doc xtask,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft xtask zotero
+10922,0,engine geom layout ui-egui,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10886,0,geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10712,0,ui-egui,ui-egui web wordcraft
+10701,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10624,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10525,0,ui-egui,ui-egui web wordcraft
+10919,0,engine layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10523,0,engine,cli engine mcp ui-egui web wordcraft zotero
+3148,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10918,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10521,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10917,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10501,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10916,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10497,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10914,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10493,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10909,0,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+4089,0,doc docx engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+3183,0,ui-egui,ui-egui web wordcraft
+3179,0,ui-egui,ui-egui web wordcraft
+3170,0,ui-egui,ui-egui web wordcraft
+10903,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10433,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5918,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6521,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10902,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10901,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10373,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10349,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10900,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+6034,0,docbin,cli docbin engine mcp ui-egui web wordcraft zotero
+10899,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10897,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+3404,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10440,0,ui-egui,ui-egui web wordcraft
+10482,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5184,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10487,0,ui-egui,ui-egui web wordcraft
+10478,0,cli formats,cli engine formats mcp ui-egui web wordcraft zotero
+10411,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10871,0,ui-egui,ui-egui web wordcraft
+10859,0,ui-egui web wordcraft,ui-egui web wordcraft
+10841,0,doc geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10838,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+10772,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10755,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10743,1,xtask,xtask
+10710,0,ui-egui,ui-egui web wordcraft
+10707,0,ui-egui,ui-egui web wordcraft
+10705,0,ui-egui,ui-egui web wordcraft
+10679,0,doc pdf,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10673,0,geom pdf render,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10665,1,doc docx engine fonts ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+10664,0,engine fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10649,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10648,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10645,0,layout pdf,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10638,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+10637,0,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+10636,0,doc layout pdf,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10634,0,,
+10625,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10622,0,ui-egui,ui-egui web wordcraft
+10620,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10606,1,ui-egui wordcraft,ui-egui web wordcraft
+10603,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+10599,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10593,0,ui-egui,ui-egui web wordcraft
+10592,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10589,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10574,0,validate,cli validate
+10527,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10522,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10517,0,ui-egui,ui-egui web wordcraft
+10510,0,layout render,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10506,0,ui-egui,ui-egui web wordcraft
+10489,1,engine,cli engine mcp ui-egui web wordcraft zotero
+10486,0,,
+10485,0,ui-egui,ui-egui web wordcraft
+3607,0,ui-egui,ui-egui web wordcraft
+2944,0,docx engine layout,cli docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10883,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10844,0,ui-egui,ui-egui web wordcraft
+10767,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10537,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8354,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10879,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10530,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10514,1,cli geom,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+8066,0,,
+4214,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10190,0,ui-egui wordcraft,ui-egui web wordcraft
+10878,0,ui-egui,ui-egui web wordcraft
+10524,0,ui-egui,ui-egui web wordcraft
+10875,1,cli engine fonts geom layout,cli doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10876,1,cli engine fonts geom layout validate,cli doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft zotero
+10745,0,validate,cli validate
+10874,1,cli engine geom layout,cli doc docbin docx engine formats geom layout mcp pdf render ui-egui web wordcraft zotero
+10646,0,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10873,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10532,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10869,1,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10432,0,ui-egui,ui-egui web wordcraft
+10714,1,,
+10865,1,engine,cli engine mcp ui-egui web wordcraft zotero
+10786,1,engine,cli engine mcp ui-egui web wordcraft zotero
+10864,0,cli engine formats pdf ui-egui,cli engine formats mcp pdf ui-egui web wordcraft zotero
+10863,0,cli engine formats pdf,cli engine formats mcp pdf ui-egui web wordcraft zotero
+10861,0,cli engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+10437,0,pdf,cli engine mcp pdf ui-egui web wordcraft zotero
+10860,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10438,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10855,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10503,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10853,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10484,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6390,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10852,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10851,0,engine ui-egui web,cli engine mcp ui-egui web wordcraft zotero
+10443,0,ui-egui web,ui-egui web wordcraft
+10850,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10364,0,ui-egui,ui-egui web wordcraft
+10849,0,formats ui-egui,cli engine formats mcp ui-egui web wordcraft zotero
+10450,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10459,0,ui-egui,ui-egui web wordcraft
+10848,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+5526,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+5357,1,doc engine fonts layout ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+10812,0,ui-egui,ui-egui web wordcraft
+10811,0,ui-egui,ui-egui web wordcraft
+10837,0,ui-egui,ui-egui web wordcraft
+10836,0,ui-egui,ui-egui web wordcraft
+10375,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+7460,0,ui-egui,ui-egui web wordcraft
+10698,0,validate,cli validate
+8627,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7623,0,ui-egui,ui-egui web wordcraft
+10825,1,doc engine formats layout ui-egui validate wordcraft,cli doc docbin docx engine formats layout mcp pdf render ui-egui validate web wordcraft zotero
+10733,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+10607,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10457,0,ui-egui,ui-egui web wordcraft
+10455,1,engine ui-egui wordcraft,cli engine mcp ui-egui web wordcraft zotero
+10405,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+10400,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10385,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8773,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5463,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+5327,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+10820,1,engine formats ui-egui validate xtask,cli engine formats mcp ui-egui validate web wordcraft xtask zotero
+10732,0,ui-egui,ui-egui web wordcraft
+10724,0,validate,cli validate
+10676,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10583,0,ui-egui,ui-egui web wordcraft
+10453,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+9688,0,ui-egui,ui-egui web wordcraft
+9621,0,xtask,xtask
+9567,0,engine,cli engine mcp ui-egui web wordcraft zotero
+9310,0,engine,cli engine mcp ui-egui web wordcraft zotero
+9175,1,ui-egui,ui-egui web wordcraft
+9002,0,ui-egui,ui-egui web wordcraft
+7558,0,ui-egui,ui-egui web wordcraft
+7550,0,ui-egui,ui-egui web wordcraft
+10808,0,validate,cli validate
+5006,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5005,0,doc docx layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+5003,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+5470,0,doc engine fonts layout pdf render ui-egui,cli doc docbin docx engine fonts formats layout mcp pdf render ui-egui web wordcraft zotero
+3332,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+3829,0,docx,cli docx engine formats mcp ui-egui web wordcraft zotero
+3828,0,doc docx,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+7546,0,ui-egui,ui-egui web wordcraft
+10425,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10424,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10423,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10422,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10421,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10419,0,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10403,0,ui-egui,ui-egui web wordcraft
+10397,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10395,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10023,0,engine ui-egui,cli engine mcp ui-egui web wordcraft zotero
+5254,1,doc docx engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6230,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6080,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+6806,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6810,0,ui-egui,ui-egui web wordcraft
+7891,0,validate,cli validate
+10739,0,engine,cli engine mcp ui-egui web wordcraft zotero
+5317,1,doc docx engine layout ui-egui,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10719,1,,
+10699,0,validate,cli validate
+10697,0,validate,cli validate
+10691,0,validate,cli validate
+10726,0,validate,cli validate
+10081,0,,
+10715,0,validate,cli validate
+10694,0,validate,cli validate
+10248,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10378,1,,
+10711,1,validate,cli validate
+10695,0,validate,cli validate
+10693,1,validate,cli validate
+6451,0,mcp ui-egui,cli mcp ui-egui web wordcraft
+10681,0,engine formats layout ui-egui,cli engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10480,0,engine,cli engine mcp ui-egui web wordcraft zotero
+10473,0,ui-egui,ui-egui web wordcraft
+10472,0,ui-egui,ui-egui web wordcraft
+10467,0,ui-egui,ui-egui web wordcraft
+6737,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+6723,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+6100,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+10469,0,ui-egui,ui-egui web wordcraft
+9886,0,ui-egui,ui-egui web wordcraft
+10618,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+10022,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8238,1,fonts,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10481,0,ui-egui,ui-egui web wordcraft
+8123,1,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero,cli control-key doc docbin docx engine fonts formats geom layout mcp pdf render ui-egui validate web wordcraft xtask zotero
+5268,0,xtask,xtask
+5266,0,xtask,xtask
+10659,0,ui-egui,ui-egui web wordcraft
+10520,0,,
+10130,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+10460,0,doc,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+9703,0,ui-egui,ui-egui web wordcraft
+10642,0,,
+10641,0,,
+5737,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+4912,0,engine mcp ui-egui,cli engine mcp ui-egui web wordcraft zotero
+2056,0,engine layout ui-egui,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+4954,0,formats,cli engine formats mcp ui-egui web wordcraft zotero
+6966,0,fonts layout,cli engine fonts layout mcp pdf render ui-egui web wordcraft zotero
+10616,1,ui-egui,ui-egui web wordcraft
+10365,0,engine formats,cli engine formats mcp ui-egui web wordcraft zotero
+10363,0,engine,cli engine mcp ui-egui web wordcraft zotero
+6286,1,engine wordcraft,cli engine mcp ui-egui web wordcraft zotero
+8963,0,doc layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8237,0,ui-egui,ui-egui web wordcraft
+8358,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8360,0,engine,cli engine mcp ui-egui web wordcraft zotero
+8377,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8660,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+8603,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+8653,0,doc engine layout,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+8655,0,doc engine,cli doc docbin docx engine formats layout mcp pdf render ui-egui web wordcraft zotero
+9550,0,layout,cli engine layout mcp pdf render ui-egui web wordcraft zotero
+9673,0,ui-egui,ui-egui web wordcraft
+6961,0,engine,cli engine mcp ui-egui web wordcraft zotero
