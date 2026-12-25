@@ -69,6 +69,7 @@ The UI icons are SVG files in `crates/ui-egui/icons/`, one row each below. Gener
 | `docs/ci/pr-gate-study/figures/09-merge-interval.png` | WordCraft contributors | chart drawn by `docs/ci/pr-gate-study/analysis.py` from the data beside it | MIT OR Apache-2.0 | Original |
 | `docs/ci/pr-gate-study/figures/10-projection.png` | WordCraft contributors | chart drawn by `docs/ci/pr-gate-study/analysis.py` from the data beside it | MIT OR Apache-2.0 | Original |
 | `docs/ci/pr-gate-study/figures/11-cache-budget.png` | WordCraft contributors | chart drawn by `docs/ci/pr-gate-study/analysis.py` from the data beside it | MIT OR Apache-2.0 | Original |
+| `docs/ci/pr-gate-study/figures/12-slow-host-cutoff.png` | WordCraft contributors | chart drawn by `docs/ci/pr-gate-study/analysis.py` from the data beside it | MIT OR Apache-2.0 | Original |
 | `docs/images/layout.png` | WordCraft contributors | screenshot of WordCraft itself (sample document written for WordCraft, rendered by `ui_shot`) | MIT OR Apache-2.0 | Original; no Microsoft UI or assets |
 | `docs/brand/LICENSE-brand.txt` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
 | `docs/brand/artcraft-logo-white.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |

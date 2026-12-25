@@ -410,6 +410,33 @@ Os grupos da Figura 6 sugerem várias gerações de processadores por trás do m
 
 **Tratamento neste estudo.** O run mede a máquina, e não o CI, então fica fora da comparação. Deixá-lo de fora é a escolha conservadora, porque ele pertence ao A. Com ele, a média do A em `geom` seria de 37,4 minutos; as medianas, que um run sozinho quase não move, são 25,0 e 21,0 (Mann-Whitney, p = 0,017).
 
+### 9.1 Uma proposta: um valor de corte para máquinas lentas
+
+O GitHub não sinaliza uma máquina assim, mas o gate poderia, e cedo. Um bom sinal aparece logo, faz sempre o mesmo trabalho e não depende do cache nem da rede. **A etapa `fmt` atende aos três**: é a primeira etapa, usa só a CPU e verifica os mesmos fontes em qualquer máquina. Em produção, o tempo dela acompanha de perto a velocidade dos testes (Spearman de 0,79, em 3.365 jobs).
+
+![Histograma da etapa fmt em produção, com o corte em 21 segundos e a máquina lenta em 34](figures/12-slow-host-cutoff.png)
+
+*Figura 7. Segundos da etapa `fmt` em 3.797 jobs de produção. Não há nada entre 14 e 34 segundos. Linha tracejada: o corte. Ponto laranja: a máquina lenta.*
+
+| Corte | Segundos | Jobs normais sinalizados, de 3.797 | Encontra a máquina lenta |
+|---|---:|---:|---|
+| 1,5 vez a mediana | 10 | 4 | sim |
+| 2 vezes | 14 | 0 | sim, mas o job normal mais longo está em 14 |
+| **3 vezes** | **21** | **0** | **sim** |
+| 4 vezes | 28 | 0 | sim, com pouca folga |
+| 5 vezes | 35 | 0 | **não** |
+
+**Propomos 3 vezes a mediana, hoje 21 segundos.** O valor deixa folga dos dois lados: fica 1,5 vez acima do job normal mais longo e 1,6 vez abaixo da máquina lenta. Sem nenhum alarme falso em 3.797 jobs, a taxa de alarmes falsos é de no máximo 0,08%, com 95% de confiança. Uma máquina 3 vezes mais lenta que o normal ainda precisaria de cerca de 80 minutos, bem dentro do limite de 150, então o aviso chega antes do perigo.
+
+A preparação, a única etapa anterior, não serve como sinal: ela depende da rede, e jobs normais já levaram até 532 segundos, mais que os 319 da máquina lenta.
+
+**O que fazer ao atingir o corte**, em dois estágios:
+
+1. **Só avisar.** O job continua e mostra "este runner está cerca de 5 vezes mais lento que o normal" como aviso e no resumo. Nada pode ficar vermelho por engano, e os avisos mostram quão comuns são essas máquinas.
+2. **Parar cedo, depois que os avisos se mostrarem corretos.** O job termina com "runner lento, rode de novo". No nosso caso, o autor saberia após 6 minutos, e um run normal terminaria após cerca de 32, e não 145.
+
+**Limites.** Conhecemos uma única máquina lenta, então não sabemos dizer quantas outras o corte encontraria. Ele não percebe uma máquina que fica lenta mais tarde, nem uma com disco ou rede lentos. O tempo do `fmt` também cresce com o código, então a mediana precisa ser medida de novo de tempos em tempos, por exemplo com a última semana de runs da `main`. Isto é uma proposta: não faz parte da mudança estudada aqui.
+
 ## 10. Quanto teria sido economizado desde 5 de dezembro
 
 A pergunta: **se a proposta estivesse em vigor em 5 de dezembro, quantas horas de runner ela teria economizado?** A resposta é um modelo, não uma medição. Ele aplica as diferenças do laboratório aos runs reais.
@@ -435,7 +462,7 @@ A idade importa: a parcela que não economiza nada triplica. **A entrada envelhe
 
 ![Horas de runner acumuladas que teriam sido economizadas desde 5 de dezembro, com intervalos](figures/07-savings-since-5-december.png)
 
-*Figura 7. Horas de runner que a proposta teria economizado. Azul: entrada envelhecida (estimativa principal). Verde: entrada fresca (limite superior).*
+*Figura 8. Horas de runner que a proposta teria economizado. Azul: entrada envelhecida (estimativa principal). Verde: entrada fresca (limite superior).*
 
 | | Entrada envelhecida | Entrada fresca (limite superior) |
 |---|---:|---:|
@@ -452,7 +479,7 @@ A idade importa: a parcela que não economiza nada triplica. **A entrada envelhe
 
 ![Horas de runner acumuladas de A e B ao longo de um ano, em três casos](figures/10-projection.png)
 
-*Figura 8. Milhares de horas de runner do workflow de CI: volume estável, crescendo 10% ao mês e caindo 10% ao mês. O volume de pull requests varia muito, por isso os três casos.*
+*Figura 9. Milhares de horas de runner do workflow de CI: volume estável, crescendo 10% ao mês e caindo 10% ao mês. O volume de pull requests varia muito, por isso os três casos.*
 
 | Caso | Dias | A: CI atual | B: a proposta | Economia (95%) |
 |---|---:|---:|---:|---:|
@@ -476,7 +503,7 @@ Uma pergunta paralela surgiu durante o estudo: se os pull requests entrassem na 
 
 ![Esquerda: tempo de CI economizado contra a espera acrescentada. Direita: pull requests num lote](figures/09-merge-interval.png)
 
-*Figura 9. A economia se estabiliza cedo; a espera e o tamanho do lote continuam crescendo. Esquerda: % do CI economizado contra a espera média, em horas. Direita: pull requests por lote, mediana e 10% maiores.*
+*Figura 10. A economia se estabiliza cedo; a espera e o tamanho do lote continuam crescendo. Esquerda: % do CI economizado contra a espera média, em horas. Direita: pull requests por lote, mediana e 10% maiores.*
 
 | Merge a cada | Runs da `main` por dia | Economia por dia | De todo o CI | Espera média acrescentada | Pull requests num lote, mediana (percentil 90) |
 |---:|---:|---:|---:|---:|---:|
@@ -517,7 +544,7 @@ O GitHub inclui 10 GB de cache por repositório [[4]](#referências). O WordCraf
 
 ![Barras empilhadas das entradas de cache em seis situações, contra o limite de 10 GB](figures/11-cache-budget.png)
 
-*Figura 10. As entradas de cache do repositório, na mesma ordem da tabela abaixo. "Printing gates" são as entradas de macOS e Windows do workflow Printing.*
+*Figura 11. As entradas de cache do repositório, na mesma ordem da tabela abaixo. "Printing gates" são as entradas de macOS e Windows do workflow Printing.*
 
 | Situação | Entradas |
 |---|---:|
@@ -538,7 +565,7 @@ Um run sem cache leva 27,4 minutos a mais. Mais runs assim consumiriam a economi
 
 ![Minutos economizados por run contra o aumento de runs sem cache](figures/08-break-even.png)
 
-*Figura 11. O ponto de equilíbrio: minutos economizados por run conforme aumentam, em pontos percentuais, os runs sem cache. Azul: entrada envelhecida. Verde: entrada fresca.*
+*Figura 12. O ponto de equilíbrio: minutos economizados por run conforme aumentam, em pontos percentuais, os runs sem cache. Azul: entrada envelhecida. Verde: entrada fresca.*
 
 Hoje, 2,6% dos runs não têm cache. A economia acaba quando essa parcela sobe **15 pontos percentuais**. A margem é larga, cerca de seis vezes a taxa atual, mas só em 21 de dezembro foram 56%. Depois da mudança, este é o número a acompanhar.
 
@@ -603,7 +630,7 @@ O gate pode ser mais rápido sem testar menos. Mas o cache agora faz parte da in
 - **Dividir a auditoria da interface**, por exemplo por aba, para que use todas as CPUs. É o teste mais longo da suíte.
 - **Fixar a versão do Rust** e atualizá-la por pull request. Isso teria evitado o episódio de 24 de dezembro.
 - **Salvar o cache mesmo quando um teste falha na `main`**, com o `warm-command` do gate, para que uma `main` vermelha não deixe todos sem cache.
-- **Sinalizar máquinas lentas.** Uma medição rápida de velocidade no início distinguiria uma máquina lenta de uma mudança lenta.
+- **Sinalizar máquinas lentas** com o corte da [seção 9.1](#91-uma-proposta-um-valor-de-corte-para-máquinas-lentas), primeiro como aviso.
 - **Medir o intervalo entre merges** junto com a entrada rolante.
 - **A seleção de testes**, se os mantenedores aceitarem a troca.
 

@@ -295,6 +295,33 @@ def hosts():
     save(fig, '06-hosts.png')
 
 
+def cutoff():
+    head('A cut-off for slow hosts, from the time of the fmt step')
+    v = np.array([num(r, 'fmt_s') for r in JOBS])
+    v = v[v > 0]
+    m, slow = np.median(v), num(SLOW, 'fmt_s')
+    ok = [r for r in JOBS if r['job_conclusion'] == 'success' and num(r, 'tests') > 5000 and num(r, 'fmt_s')]
+    rho = stats.spearmanr([num(r, 'fmt_s') for r in ok], [num(r, 'test_run_s') / num(r, 'tests') for r in ok])[0]
+    print(f'  fmt in {len(v):,} production jobs: median {m:.0f} s, p99 {np.percentile(v, 99):.0f}, longest {v.max():.0f}; slow host {slow:.0f} s; Spearman with test time per test {rho:.2f} (n={len(ok):,})')
+    for c in (1.5, 2, 2.5, 3, 4, 5):
+        print(f'    {c}x = {c * m:.0f} s: {np.sum(v > c * m)} normal jobs flagged, slow host found: {slow > c * m}')
+    print(f'  no false alarm in {len(v):,}: at most {1 - .05 ** (1 / len(v)):.2%} with 95% confidence; one slow host found of one: at least {stats.binomtest(1, 1).proportion_ci(method="exact").low:.1%}')
+    setup = np.array([num(r, 'setup_s') for r in JOBS])
+    print(f"  setup is no signal: slow host {num(SLOW, 'setup_s'):.0f} s, longest normal {setup.max():.0f} s; the end of fmt comes {(num(SLOW, 'setup_s') + 20 + slow) / 60:.0f} min into the slow job")
+    fig, ax = plt.subplots(figsize=(8.6, 3.2))
+    x, n = np.unique(v, return_counts=True)
+    ax.bar(x, n, width=.8, color=BLUE)
+    ax.scatter([slow], [26], s=90, color=ORANGE, edgecolor='white', lw=2, zorder=5)
+    ax.annotate('the slow host: 34 s', (slow, 26), (slow, 95), ha='center', color=INK, fontsize=9)
+    ax.annotate('longest normal: 14 s', (14, 5), (14, 95), ha='center', color=INK, fontsize=9)
+    ax.axvline(3 * m, color=MUTED, lw=1.5, ls=(0, (6, 4)))
+    ax.text(3 * m + .4, ax.get_ylim()[1] * .9, f'cut-off: 3 times the median, {3 * m:.0f} s', color=INK, fontsize=9)
+    ax.set_xlim(0, 38)
+    ax.set_xlabel('Seconds of the fmt step')
+    ax.set_ylabel('production jobs')
+    save(fig, '12-slow-host-cutoff.png')
+
+
 # ---------------------------------------------------------------- savings
 def reach_class(crates):
     """The lab scenario whose reach is nearest: by the lowest layer that has to be compiled again."""
@@ -497,6 +524,7 @@ if __name__ == '__main__':
     experiment()
     validity()
     hosts()
+    cutoff()
     OUT, _ = model(TOTAL)
     projection(TOTAL, OUT, main_branch(TOTAL))
     budget()

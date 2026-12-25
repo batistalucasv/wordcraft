@@ -412,6 +412,33 @@ The groups in Figure 6 suggest several generations of processors behind one runn
 
 **Treatment in this study.** The run measures the machine and not the CI, so it is left out of the comparison. Leaving it out is the conservative choice, since it belongs to A. With it, the mean of A in `geom` would be 37.4 minutes; the medians, which one run hardly moves, are 25.0 and 21.0 (Mann-Whitney p = 0.017).
 
+### 9.1 A proposal: a cut-off for slow hosts
+
+GitHub does not flag such a machine, but the gate could, early. A good signal comes soon, always does the same work, and does not depend on the cache or the network. **The `fmt` step has all three**: it is the first step, it uses only the CPU, and it checks the same sources on every machine. In production its time follows the speed of the tests closely (Spearman 0.79, 3,365 jobs).
+
+![Histogram of the fmt step in production, with the cut-off at 21 seconds and the slow host at 34](figures/12-slow-host-cutoff.png)
+
+*Figure 7. Seconds of the `fmt` step in 3,797 production jobs. Nothing lies between 14 and 34 seconds.*
+
+| Cut-off | Seconds | Normal jobs flagged, of 3,797 | Finds the slow host |
+|---|---:|---:|---|
+| 1.5 times the median | 10 | 4 | yes |
+| 2 times | 14 | 0 | yes, but the longest normal job is at 14 |
+| **3 times** | **21** | **0** | **yes** |
+| 4 times | 28 | 0 | yes, with little room |
+| 5 times | 35 | 0 | **no** |
+
+**We propose 3 times the median, 21 seconds today.** It leaves room on both sides: 1.5 times above the longest normal job, and 1.6 times below the slow host. With no false alarm in 3,797 jobs, the rate of false alarms is at most 0.08% with 95% confidence. A machine 3 times slower than normal would still need about 80 minutes, well within the limit of 150, so the warning comes before the danger does.
+
+Setup, the only earlier step, does not work as a signal: it depends on the network, and normal jobs have taken up to 532 seconds, more than the 319 of the slow host.
+
+**What to do at the cut-off**, in two stages:
+
+1. **Warn only.** The job goes on and shows "this runner is about 5 times slower than usual" as a warning and in its summary. Nothing can turn red by mistake, and the warnings show how common such hosts are.
+2. **Stop early, once the warnings have proved right.** The job ends with "slow runner, run it again". In our case the author would have known after 6 minutes, and a normal run would have been done after about 32, not 145.
+
+**Limits.** We know one slow host, so we cannot say how many others the cut-off would find. It does not see a machine that slows down later, or one whose disk or network is slow. The time of `fmt` also grows with the code, so the median must be measured again from time to time, for example from the last week of runs on `main`. This is a proposal: it is not part of the change studied here.
+
 ## 10. What it would have saved since 5 December
 
 The question: **had the proposal been in place on 5 December, how many runner hours would it have saved?** The answer is a model, not a measurement. It applies the lab's differences to the real runs.
@@ -437,7 +464,7 @@ Age matters: the share that saves nothing triples. **The aged entry is our main 
 
 ![Cumulative runner hours saved since 5 December, with intervals](figures/07-savings-since-5-december.png)
 
-*Figure 7. Runner hours the proposal would have saved.*
+*Figure 8. Runner hours the proposal would have saved.*
 
 | | Aged entry | Fresh entry (upper bound) |
 |---|---:|---:|
@@ -454,7 +481,7 @@ Age matters: the share that saves nothing triples. **The aged entry is our main 
 
 ![Cumulative runner hours of A and B over a year in three cases](figures/10-projection.png)
 
-*Figure 8. Runner hours of the CI workflow. The volume of pull requests varies a lot, so three cases are shown.*
+*Figure 9. Runner hours of the CI workflow. The volume of pull requests varies a lot, so three cases are shown.*
 
 | Case | Days | A: today's CI | B: the proposal | Saved (95%) |
 |---|---:|---:|---:|---:|
@@ -478,7 +505,7 @@ A side question came up during the study: if pull requests were merged into `mai
 
 ![Left: CI time saved against the wait it adds. Right: pull requests in one batch](figures/09-merge-interval.png)
 
-*Figure 9. The saving flattens early; the wait and the size of a batch keep growing.*
+*Figure 10. The saving flattens early; the wait and the size of a batch keep growing.*
 
 | Merge every | Runs on `main` a day | Saved a day | Of all CI | Mean wait added | Pull requests in a batch, median (90th percentile) |
 |---:|---:|---:|---:|---:|---:|
@@ -519,7 +546,7 @@ GitHub includes 10 GB of cache per repository [[4]](#references). WordCraft is a
 
 ![Stacked bars of cache entries in six situations against the limit of 10 GB](figures/11-cache-budget.png)
 
-*Figure 10. The repository's cache entries. "Printing gates" are the macOS and Windows entries of the Printing workflow.*
+*Figure 11. The repository's cache entries. "Printing gates" are the macOS and Windows entries of the Printing workflow.*
 
 | Situation | Entries |
 |---|---:|
@@ -540,7 +567,7 @@ A run without a cache takes 27.4 minutes longer. More such runs would eat the sa
 
 ![Minutes saved per run against additional runs without a cache](figures/08-break-even.png)
 
-*Figure 11. The break-even point.*
+*Figure 12. The break-even point.*
 
 Today 2.6% of the runs have no cache. The saving is gone when that share rises by **15 percentage points**. The margin is wide, about six times today's rate, but 21 December alone had 56%. After the change, this is the number to watch.
 
@@ -605,7 +632,7 @@ The gate can be faster without testing less. But the cache is now part of the pr
 - **Split the interface audit**, for example by tab, so that it uses all CPUs. It is the longest test of the suite.
 - **Pin the Rust version** and update it by pull request. That would have avoided the episode of 24 December.
 - **Save the cache even when a test fails on `main`**, with the gate's `warm-command`, so that a red `main` does not leave everybody without one.
-- **Flag slow hosts.** A short speed probe at the start would tell a slow machine from a slow change.
+- **Flag slow hosts** with the cut-off of [section 9.1](#91-a-proposal-a-cut-off-for-slow-hosts), first as a warning.
 - **Measure the interval of merges** together with the rolling entry.
 - **Test selection**, if maintainers accept its trade.
 
