@@ -561,6 +561,8 @@ On its own, the proposal does not fit. With the fix of the Printing cache ([#120
 
 There is also a short peak: each run on `main` saves the new entry before it deletes the old one, which takes another 3.1 GB for a moment. Even in the best row that is 11.0 GB. GitHub evicts the entries that have been unused for longest first, which would be those of the nightly builds, not those of pull requests. That is an expectation, not a measurement.
 
+> **Note of 26 December.** The table shows 25 December. Since then the fix of the Printing cache ([#12050](https://github.com/storytold/wordcraft/pull/12050)) was merged and the Windows entry came back, both as expected. At 03:39 UTC the FreeBSD nightly saved an entry of 1.0 GB, which was not in the list of the day before. The entries now hold 9.5 GB, and the proposal would need **10.9 GB**: it no longer fits before the ARM64 entry goes, and fits with 8.9 GB after. Without the FreeBSD entry as well, it would be 7.9 GB, the last row of the table. Neither entry helps anyone today: of the last runs with a log, the ARM64 build found no cache in 13 of 14, and the FreeBSD builds in 26 of 26.
+
 ### 13.2 How much cache loss it can bear
 
 A run without a cache takes 27.4 minutes longer. More such runs would eat the saving:

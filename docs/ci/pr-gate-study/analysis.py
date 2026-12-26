@@ -490,14 +490,14 @@ def projection(total, out, two_hours):
 # ---------------------------------------------------------------- the 10 GB
 def budget():
     head('Cache entries, GB')
-    base = {'Windows ARM64 nightly': 1.997, 'Linux gate': 1.710, 'Release': 1.346, 'Printing gates': 1.219, 'Printing lint': 2.328, 'Others': .123}
+    base = {'Windows ARM64 nightly': 1.997, 'Linux gate': 1.710, 'SonarCloud': 1.346, 'Printing gates': 1.219, 'Printing lint': 2.328, 'Others': .123}
     win = 2.08
     cases = [("25 December, as listed", base), ('With the Windows gate entry back', base | {'Printing gates': 1.219 + win}),
              ('Printing cache fix (#12050)', base | {'Printing gates': 1.219 + win, 'Printing lint': 0}),
              ('Proposal without the fix (#12050)', base | {'Printing gates': 1.219 + win, 'Linux gate': 3.137}),
              ('Proposal with the fix (#12050)', base | {'Printing gates': 1.219 + win, 'Printing lint': 0, 'Linux gate': 3.137}),
              ('... and no ARM64 entry', base | {'Printing gates': 1.219 + win, 'Printing lint': 0, 'Linux gate': 3.137, 'Windows ARM64 nightly': 0})]
-    colors = dict(zip(('Linux gate', 'Printing gates', 'Printing lint', 'Release', 'Windows ARM64 nightly', 'Others'), (BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN)))
+    colors = dict(zip(('Linux gate', 'Printing gates', 'Printing lint', 'SonarCloud', 'Windows ARM64 nightly', 'Others'), (BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN)))
     fig, ax = plt.subplots(figsize=(8.6, 3.9))
     for i, (name, c) in enumerate(cases):
         y, left = len(cases) - 1 - i, 0

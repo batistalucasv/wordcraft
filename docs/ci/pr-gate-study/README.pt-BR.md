@@ -559,6 +559,8 @@ Sozinha, a proposta não cabe. Com a correção do cache do Printing ([#12050](h
 
 Há também um pico breve: cada run da `main` salva a entrada nova antes de apagar a antiga, o que ocupa outros 3,1 GB por um momento. Mesmo na melhor linha, isso dá 11,0 GB. O GitHub expulsa primeiro as entradas que estão há mais tempo sem uso, que seriam as dos builds noturnos, e não as dos pull requests. Isso é uma expectativa, não uma medição.
 
+> **Nota de 26 de dezembro.** A tabela mostra o dia 25. Desde então, a correção do cache do Printing ([#12050](https://github.com/storytold/wordcraft/pull/12050)) foi mergeada e a entrada do Windows voltou, as duas coisas como esperado. Às 03:39 UTC, o build noturno do FreeBSD salvou uma entrada de 1,0 GB, que não estava na lista do dia anterior. As entradas agora somam 9,5 GB, e a proposta precisaria de **10,9 GB**: ela não cabe mais antes de a entrada do ARM64 sair, e cabe, com 8,9 GB, depois. Sem a entrada do FreeBSD também, seriam 7,9 GB, a última linha da tabela. Nenhuma das duas ajuda alguém hoje: nos últimos runs com log, o build do ARM64 não encontrou cache em 13 de 14, e os do FreeBSD, em 26 de 26.
+
 ### 13.2 Quanta perda de cache ela suporta
 
 Um run sem cache leva 27,4 minutos a mais. Mais runs assim consumiriam a economia:
