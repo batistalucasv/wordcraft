@@ -1,0 +1,86 @@
+arm,workflow,event,step,run_id,started_at,job_s,cache,crates_compiled
+R,Printing,push,the complete set,51970488085,2026-12-26T15:48:48Z,4372,none,543
+R,CI,push,the complete set,51970488101,2026-12-26T16:19:11Z,3960,none,841
+R,CI,pull_request,change 1,51982622644,2026-12-26T17:28:24Z,1057,restored,4
+R,Printing,pull_request,change 1,51982622507,2026-12-26T17:28:24Z,1128,restored,2
+R,CI,pull_request,change 2,51982637959,2026-12-26T17:28:32Z,843,restored,7
+R,CI,pull_request,change 3,51982653160,2026-12-26T17:28:40Z,1099,restored,7
+R,CI,pull_request,change 4,51984480916,2026-12-26T17:43:53Z,991,restored,7
+R,Printing,push,merge step 1,51984466951,2026-12-26T17:44:22Z,1625,restored,2
+R,CI,push,merge step 1,51984467039,2026-12-26T17:44:23Z,1212,restored,4
+R,Printing,pull_request,change 5,51985530185,2026-12-26T17:52:35Z,1359,restored,5
+R,CI,pull_request,change 5,51985530259,2026-12-26T17:52:36Z,1355,restored,7
+R,CI,pull_request,change 6,51987438369,2026-12-26T18:08:23Z,986,restored,7
+R,CI,push,merge step 2,51985514659,2026-12-26T18:15:34Z,1297,restored,7
+R,CI,pull_request,change 7,51989235435,2026-12-26T18:22:53Z,1395,restored,8
+R,CI,pull_request,change 8,51990332079,2026-12-26T18:31:53Z,1314,restored,8
+R,Printing,pull_request,change 8,51990332119,2026-12-26T18:31:54Z,1685,restored,5
+R,Printing,push,merge step 5,51990316606,2026-12-26T18:32:22Z,1567,restored,5
+R,CI,pull_request,change 9,51991619537,2026-12-26T18:42:34Z,1359,restored,7
+R,Printing,pull_request,change 9,51991619518,2026-12-26T18:42:34Z,1335,restored,5
+R,CI,push,merge step 3,51987424478,2026-12-26T18:46:42Z,1083,restored,7
+R,Printing,push,merge step 8,51993793233,2026-12-26T19:03:30Z,1947,restored,5
+R,CI,pull_request,change 10,51995717694,2026-12-26T19:16:40Z,1214,restored,11
+R,CI,push,merge step 6,51991606876,2026-12-26T19:17:51Z,1191,restored,7
+R,CI,push,merge step 10,51997289006,2026-12-26T19:29:51Z,1155,restored,11
+R,Printing,push,merge step 9,51995705053,2026-12-26T19:36:55Z,1319,restored,2
+R,CI,push,the cleaning also follows Printing,52001575399,2026-12-26T20:06:10Z,909,restored,4
+R,CI,pull_request,change 11,52001704208,2026-12-26T20:07:15Z,1143,restored,7
+R,Printing,pull_request,change 11,52001704258,2026-12-26T20:07:16Z,1782,restored,8
+R,CI,pull_request,change 12,52001714844,2026-12-26T20:07:20Z,934,restored,5
+R,Printing,pull_request,change 12,52001714806,2026-12-26T20:07:20Z,1394,restored,8
+R,CI,pull_request,change 13,52001722580,2026-12-26T20:07:24Z,679,restored,5
+R,CI,push,merge step 11,52005363712,2026-12-26T20:37:58Z,1042,restored,7
+R,Printing,push,merge step 11,52005363691,2026-12-26T20:37:58Z,1278,restored,8
+R,CI,pull_request,change 14,52005373584,2026-12-26T20:38:03Z,1028,restored,7
+R,CI,push,merge step 12,52006290305,2026-12-26T20:45:58Z,1354,restored,8
+R,Printing,pull_request,change 15,52006300041,2026-12-26T20:46:02Z,1192,restored,8
+R,CI,pull_request,change 15,52006300105,2026-12-26T20:46:03Z,1346,restored,8
+R,CI,push,merge step 13,52007208908,2026-12-26T20:53:57Z,1235,restored,5
+R,CI,pull_request,change 16,52007221098,2026-12-26T20:54:04Z,989,restored,8
+R,Printing,pull_request,change 16,52007221076,2026-12-26T20:54:04Z,1390,restored,8
+R,Printing,push,merge step 12,52006290353,2026-12-26T20:59:35Z,1555,restored,2
+R,CI,push,merge step 14,52008134660,2026-12-26T21:01:58Z,1352,restored,8
+R,CI,pull_request,change 17,52008145290,2026-12-26T21:02:04Z,1215,restored,11
+R,CI,push,merge step 15,52009076619,2026-12-26T21:09:58Z,1475,restored,8
+R,CI,pull_request,change 18,52009087535,2026-12-26T21:10:03Z,1282,restored,11
+R,CI,push,merge step 16,52010023489,2026-12-26T21:17:58Z,1381,restored,8
+R,CI,pull_request,change 19,52010034704,2026-12-26T21:18:03Z,999,restored,8
+R,Printing,push,merge step 16,52010023540,2026-12-26T21:25:46Z,1573,restored,5
+R,CI,push,merge step 17,52010971219,2026-12-26T21:25:58Z,1125,restored,10
+R,CI,push,merge step 18,52011898864,2026-12-26T21:33:58Z,1223,restored,10
+R,CI,push,merge step 19,52012818973,2026-12-26T21:41:57Z,1190,restored,10
+S,CI,push,the complete set,51970492825,2026-12-26T15:48:49Z,2810,none,841
+S,Printing,push,the complete set,51970492767,2026-12-26T15:49:03Z,3887,none,543
+S,CI,pull_request,change 1,51982630387,2026-12-26T17:28:28Z,1188,restored,4
+S,Printing,pull_request,change 1,51982630370,2026-12-26T17:28:28Z,1707,restored,18
+S,CI,pull_request,change 2,51982646774,2026-12-26T17:28:36Z,1120,restored,7
+S,CI,pull_request,change 3,51982660820,2026-12-26T17:28:44Z,1088,restored,7
+S,CI,pull_request,change 4,51984488542,2026-12-26T17:43:56Z,1362,restored,7
+S,Printing,push,merge step 1,51984470735,2026-12-26T17:44:21Z,1753,restored,18
+S,CI,push,merge step 1,51984470913,2026-12-26T17:44:24Z,1212,restored,4
+S,CI,pull_request,change 5,51985537682,2026-12-26T17:52:39Z,1392,restored,7
+S,Printing,pull_request,change 5,51985537666,2026-12-26T17:52:41Z,1521,restored,18
+S,CI,pull_request,change 6,51987446638,2026-12-26T18:08:27Z,995,restored,7
+S,CI,push,merge step 2,51985518972,2026-12-26T18:15:20Z,1177,restored,7
+S,CI,pull_request,change 7,51989243729,2026-12-26T18:22:57Z,996,restored,8
+S,CI,pull_request,change 8,51990341771,2026-12-26T18:31:59Z,968,restored,8
+S,Printing,pull_request,change 8,51990341709,2026-12-26T18:32:04Z,1792,restored,18
+S,Printing,push,merge step 5,51990320777,2026-12-26T18:32:22Z,1320,restored,18
+S,CI,pull_request,change 9,51991627722,2026-12-26T18:42:39Z,960,restored,7
+S,Printing,pull_request,change 9,51991627748,2026-12-26T18:42:46Z,1806,restored,18
+S,CI,push,merge step 3,51987428912,2026-12-26T18:46:35Z,1357,restored,7
+S,Printing,push,merge step 8,51993799722,2026-12-26T19:03:33Z,1709,restored,18
+S,CI,pull_request,change 10,51995727073,2026-12-26T19:16:46Z,1242,restored,11
+S,CI,push,merge step 6,51991609175,2026-12-26T19:17:47Z,1416,restored,7
+S,CI,push,merge step 10,51997292802,2026-12-26T19:29:53Z,1285,restored,11
+S,Printing,push,merge step 9,51995708404,2026-12-26T19:34:40Z,1254,restored,18
+S,CI,push,the cleaning also follows Printing,52008075920,2026-12-26T21:01:27Z,720,restored,4
+S,Printing,pull_request,change 11,52008204913,2026-12-26T21:02:33Z,1585,restored,18
+S,CI,pull_request,change 11,52008204859,2026-12-26T21:02:33Z,1359,restored,7
+S,CI,pull_request,change 12,52008212874,2026-12-26T21:02:37Z,1105,restored,5
+S,Printing,pull_request,change 12,52008212853,2026-12-26T21:02:38Z,1950,restored,18
+S,CI,pull_request,change 13,52008221227,2026-12-26T21:02:41Z,916,restored,5
+S,CI,push,merge step 11,52012284895,2026-12-26T21:37:18Z,1405,restored,7
+S,Printing,push,merge step 11,52012284768,2026-12-26T21:37:18Z,1501,restored,18
+S,CI,pull_request,change 14,52012294425,2026-12-26T21:37:22Z,951,restored,7
