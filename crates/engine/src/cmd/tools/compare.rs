@@ -204,7 +204,7 @@ fn compare_impl(s: &mut Session, v: &Value, accept_deletions: bool) -> CmdResult
     }
     if table_fallbacks > 0 {
         log::warn!(
-            "compare: {table_fallbacks} table(s) with media changes could not be compared cell by cell due to incompatible layout or nesting depth"
+            "compare: {table_fallbacks} table(s) with media or object changes could not be compared cell by cell due to incompatible layout or nesting depth"
         );
         if !not_honoured.contains(&"tables") {
             not_honoured.push("tables");
@@ -2136,12 +2136,45 @@ fn remap_note_refs(b: &Block, map: &std::collections::HashMap<u32, u32>, depth: 
     }
 }
 
-/// Emit a matched (`Op::Same`) table pair into `out`. Layout-only or media-identical matches keep
-/// the revised table while preserving destination-side base `fmt_change` records
-/// wherever visible properties match; tables with media differences are diffed cell by cell when
-/// compatible and within [`wordcraft_doc::table::MAX_TABLE_DEPTH`], or otherwise preserve the
-/// original table and its media and record a `"tables"` fallback in `notHonoured` without
-/// emitting duplicate table shells.
+/// The paragraphs of `t` in document order, through its cells and nested tables, without recursion.
+fn table_paragraphs(t: &wordcraft_doc::table::Table) -> Vec<&Paragraph> {
+    fn blocks(t: &wordcraft_doc::table::Table) -> impl DoubleEndedIterator<Item = &Arc<Block>> {
+        t.rows.iter().flat_map(|r| &r.cells).flat_map(|c| &c.blocks)
+    }
+    let mut out = Vec::new();
+    let mut todo: Vec<&Arc<Block>> = blocks(t).rev().collect();
+    while let Some(b) = todo.pop() {
+        match &**b {
+            Block::Para(p) => out.push(p),
+            Block::Table(nested) => todo.extend(blocks(nested).rev()),
+        }
+    }
+    out
+}
+
+/// Whether the paragraphs of two tables with the same text hold the same objects ([`same_objects`]).
+/// Paragraphs pair by position, so an object moved to another cell counts; when ignored white space
+/// leaves the tables with different paragraph counts, only those holding objects are paired.
+fn same_table_objects(
+    parts: &std::collections::BTreeMap<u32, wordcraft_doc::Part>,
+    opts: &CompareOptions,
+    a: &wordcraft_doc::table::Table,
+    b: &wordcraft_doc::table::Table,
+) -> bool {
+    let (mut a, mut b) = (table_paragraphs(a), table_paragraphs(b));
+    if a.len() != b.len() {
+        a.retain(|p| !p.objects.is_empty());
+        b.retain(|p| !p.objects.is_empty());
+    }
+    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| same_objects(parts, opts, x, y))
+}
+
+/// Emit a matched (`Op::Same`) table pair into `out`. Layout-only matches with the same media and
+/// objects keep the revised table while preserving destination-side base `fmt_change` records
+/// wherever visible properties match; tables with media or object differences (a text box's text, a
+/// check box's state) are diffed cell by cell when compatible and within
+/// [`wordcraft_doc::table::MAX_TABLE_DEPTH`], or otherwise preserve the original table and record a
+/// `"tables"` fallback in `notHonoured` without emitting duplicate table shells.
 fn diff_matched_table(
     doc: &mut Document,
     (a, ta): (Option<&Arc<Block>>, &wordcraft_doc::table::Table),
@@ -2150,7 +2183,7 @@ fn diff_matched_table(
     depth: usize,
     out: &mut Vec<Arc<Block>>,
 ) {
-    if ta == tb || table_media_keys(ta) == table_media_keys(tb) {
+    if ta == tb || (table_media_keys(ta) == table_media_keys(tb) && same_table_objects(&doc.parts, ctx.opts, ta, tb)) {
         if let Some(x) = b {
             let mut blk = strip_arc_block_revisions(x, ctx.preserve_del);
             if ctx.opts.formatting
