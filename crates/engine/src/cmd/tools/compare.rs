@@ -1190,7 +1190,7 @@ fn adopt_revised_blocks(
 fn diff_blocks(doc: &mut Document, old: &[Arc<Block>], new: &[Arc<Block>], ctx: &mut DiffCtx<'_>, depth: usize) -> Vec<Arc<Block>> {
     let key = |b: &Arc<Block>| match &**b {
         Block::Para(p) => ctx.opts.key(&p.plain_text()),
-        // Tables match as a whole, by their text.
+        // Tables match by their whole text; how a matched or changed pair is diffed is decided below.
         Block::Table(_) => format!("\u{0}table\u{0}{}", ctx.opts.key(&block_text(b, depth))),
     };
     let ops = lcs_ops(&old.iter().map(key).collect::<Vec<_>>(), &new.iter().map(key).collect::<Vec<_>>(), ctx.budget);
@@ -1251,7 +1251,8 @@ fn diff_blocks(doc: &mut Document, old: &[Arc<Block>], new: &[Arc<Block>], ctx: 
             }
             Some(_) => {
                 // A run of deletions and insertions: changed paragraphs pair up and are diffed
-                // word by word (or by character); the rest are deleted or inserted whole.
+                // word by word (or by character), and tables of the same shape cell by cell unless
+                // the original's holds a pending change; the rest are deleted or inserted whole.
                 let run = ops.get(k..).unwrap_or_default().iter().take_while(|o| **o != Op::Same).count();
                 let dels = ops.get(k..k + run).unwrap_or_default().iter().filter(|o| **o == Op::Del).count();
                 let inss = run - dels;
@@ -1259,6 +1260,18 @@ fn diff_blocks(doc: &mut Document, old: &[Arc<Block>], new: &[Arc<Block>], ctx: 
                     let (a, b) = (if x < dels { old.get(i + x) } else { None }, if x < inss { new.get(j + x) } else { None });
                     match (a.map(|x| &**x), b.map(|x| &**x)) {
                         (Some(Block::Para(pa)), Some(Block::Para(pb))) => out.push(para_block(word_diff(doc, pa, pb, ctx))),
+                        // Marked whole, each table would outlive Accept or Reject All as an empty one.
+                        (Some(Block::Table(ta)), Some(Block::Table(tb)))
+                            if depth < wordcraft_doc::table::MAX_TABLE_DEPTH
+                                && same_table_cells(ta, tb, ctx)
+                                // The cell diff would drop the original's pending insertions and,
+                                // under Combine, could re-credit its pending deletions.
+                                && !table_has_para(ta, para_has_pending_changes) =>
+                        {
+                            out.push(Arc::new(Block::Table(diff_table(doc, ta, tb, ctx, depth))));
+                            // `diff_table` counts its own changes.
+                            continue;
+                        }
                         _ => {
                             if let Some(x) = a {
                                 out.push(Arc::new(mark_block(x, &|c| {
@@ -2556,13 +2569,22 @@ fn para_has_pending_deletions(p: &Paragraph) -> bool {
     p.mark.del.is_some() || p.runs.iter().any(|r| r.props.del.is_some())
 }
 
+fn para_has_pending_changes(p: &Paragraph) -> bool {
+    para_has_pending_deletions(p) || p.mark.ins.is_some() || p.runs.iter().any(|r| r.props.ins.is_some())
+}
+
 /// Whether `t` (or any nested table) holds a paragraph with a pending deletion mark.
 fn table_has_pending_deletions(t: &wordcraft_doc::table::Table) -> bool {
+    table_has_para(t, para_has_pending_deletions)
+}
+
+/// Whether any paragraph in `t` (or in a nested table) satisfies `test`.
+fn table_has_para(t: &wordcraft_doc::table::Table, test: fn(&Paragraph) -> bool) -> bool {
     let mut stack = vec![t];
     while let Some(tbl) = stack.pop() {
         for blk in tbl.rows.iter().flat_map(|r| &r.cells).flat_map(|c| &c.blocks) {
             match &**blk {
-                Block::Para(p) if para_has_pending_deletions(p) => return true,
+                Block::Para(p) if test(p) => return true,
                 Block::Table(nested) => stack.push(nested),
                 Block::Para(_) => {}
             }

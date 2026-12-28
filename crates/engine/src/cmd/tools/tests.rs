@@ -1823,6 +1823,130 @@ fn compare_unchanged_text_table_tracks_table_row_cell_props_and_grid_widths() {
     assert_eq!(s_grid_img_rej.doc.media.get(m_grid_rej).map(|b| &**b), Some(&base_png));
 }
 
+/// Compares the one-table document `old` with `new` saved as `.docx`, checks that the result
+/// holds one table, then saves and reopens it and returns it after Accept All and Reject All.
+fn compare_one_table(old: wordcraft_doc::table::Table, new: wordcraft_doc::table::Table) -> (Session, [Session; 2]) {
+    let doc = |t| {
+        let mut d = Document::new();
+        d.body = vec![Arc::new(Block::Table(t)), Arc::new(Block::Para(Paragraph::new()))];
+        d
+    };
+    let tmp = TempTestDir::new("wc-compare-cell-edit");
+    let (revised, result) = (tmp.path("revised.docx"), tmp.path("result.docx"));
+    crate::io::save_path(&revised, &doc(new)).unwrap();
+    let mut s = Session::new(doc(old));
+    let r = s.run("review.compare", &json!({"path": revised.to_string_lossy()})).unwrap();
+    assert_eq!(r["changes"], 1);
+    assert_eq!(s.doc.body.iter().filter(|b| b.as_table().is_some()).count(), 1);
+    crate::io::save_path(&result, &s.doc).unwrap();
+    let resolved = ["review.acceptAll", "review.rejectAll"].map(|command| {
+        let mut resolved = Session::new(crate::io::open_path(&result).unwrap());
+        resolved.run(command, &json!({})).unwrap();
+        assert_eq!(resolved.doc.body.iter().filter(|b| b.as_table().is_some()).count(), 1, "{command}");
+        resolved
+    });
+    (s, resolved)
+}
+
+/// A table of one row whose cells hold one paragraph each.
+fn row_table(texts: &[&str]) -> wordcraft_doc::table::Table {
+    let mut t = wordcraft_doc::table::Table::new(1, texts.len(), 300.0);
+    for (cell, text) in t.rows[0].cells.iter_mut().zip(texts) {
+        cell.blocks = vec![Arc::new(Block::Para(Paragraph::with_text(text, CharProps::default())))];
+    }
+    t
+}
+
+/// The paragraphs of the first cell of the first table, joined by `|`; a nested table reads `[table]`.
+fn first_cell(s: &Session) -> String {
+    let cell = &s.doc.body[0].as_table().unwrap().rows[0].cells[0];
+    cell.blocks.iter().map(|b| b.as_para().map_or("[table]".into(), Paragraph::plain_text)).collect::<Vec<_>>().join("|")
+}
+
+#[test]
+fn compare_table_cell_edit_marks_only_that_cell() {
+    let (s, [accepted, rejected]) = compare_one_table(row_table(&["3 euro", "Total"]), row_table(&["4 euro", "Total"]));
+    let cells = &s.doc.body[0].as_table().unwrap().rows[0].cells;
+    let p = cells[0].blocks[0].as_para().unwrap();
+    let marked = |ins: bool| -> String {
+        p.run_ranges().filter(|(_, c)| if ins { c.ins.is_some() } else { c.del.is_some() }).map(|(range, _)| &p.text[range]).collect()
+    };
+    assert_eq!((marked(false).trim(), marked(true).trim()), ("3", "4"));
+    let other = cells[1].blocks[0].as_para().unwrap();
+    assert!(other.runs.iter().all(|r| r.props.ins.is_none() && r.props.del.is_none()));
+    assert!(other.mark.ins.is_none() && other.mark.del.is_none());
+    assert_eq!((first_cell(&accepted), first_cell(&rejected)), ("4 euro".into(), "3 euro".into()));
+}
+
+#[test]
+fn compare_paragraph_deleted_beside_a_nested_table_keeps_one_table() {
+    let outer = |texts: &[&str]| {
+        let mut t = row_table(&["Outer"]);
+        let cell = &mut t.rows[0].cells[0].blocks;
+        cell.clear();
+        cell.extend(texts.iter().map(|x| Arc::new(Block::Para(Paragraph::with_text(x, CharProps::default())))));
+        cell.push(Arc::new(Block::Table(row_table(&["Inner"]))));
+        cell.push(Arc::new(Block::Para(Paragraph::new())));
+        t
+    };
+    let (_, [accepted, rejected]) = compare_one_table(outer(&["Keep", "Delete me"]), outer(&["Keep"]));
+    // Accept All can leave the deleted paragraph's empty line before the nested table (#8093).
+    assert_eq!(first_cell(&accepted).replace("||", "|"), "Keep|[table]|");
+    assert_eq!(first_cell(&rejected), "Keep|Delete me|[table]|");
+}
+
+#[test]
+fn compare_table_with_a_pending_change_in_the_original_keeps_its_author() {
+    fn credited(blocks: &[Arc<Block>]) -> bool {
+        blocks.iter().any(|b| match &**b {
+            Block::Para(p) => p.runs.iter().map(|r| &r.props).chain([&p.mark]).any(|c| c.ins == Some(0) || c.del == Some(0)),
+            Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).any(|c| credited(&c.blocks)),
+        })
+    }
+    let cases = [("review.compare", "insertion"), ("review.compare", "inserted mark"), ("review.combine", "insertion")];
+    for (command, change) in cases.into_iter().chain([("review.combine", "inserted mark"), ("review.combine", "deletion")]) {
+        // Alice's change sits in the edited cell (0) or beside it (1), directly or in a nested table.
+        for (at, nested) in [(0, false), (0, true), (1, false), (1, true)] {
+            let doc = |original: bool| {
+                let mut texts = [if original { "3 euro" } else { "4 euro" }, "Total"].map(String::from);
+                // Under Combine, the revised file no longer has the text Alice deleted.
+                if original || change != "deletion" {
+                    texts[at].push_str(" extra");
+                }
+                let mut t = row_table(&[&texts[0], &texts[1]]);
+                if original {
+                    let Block::Para(p) = Arc::make_mut(&mut t.rows[0].cells[at].blocks[0]) else { panic!("paragraph") };
+                    let end = p.len();
+                    match change {
+                        "insertion" => p.format(end - 6, end, &|c| c.ins = Some(0)).unwrap(),
+                        "deletion" => p.format(end - 6, end, &|c| c.del = Some(0)).unwrap(),
+                        _ => p.mark.ins = Some(0),
+                    }
+                }
+                if nested {
+                    let inner = Arc::new(Block::Table(t.clone()));
+                    t.rows[0].cells[at].blocks = vec![inner, Arc::new(Block::Para(Paragraph::new()))];
+                }
+                let mut d = Document::new();
+                d.revisions.push(crate::cmd::made_revision(wordcraft_doc::RevisionKind::Insert, "Alice".into(), "2026-01-01T00:00:00Z".into()));
+                d.body = vec![Arc::new(Block::Table(t)), Arc::new(Block::Para(Paragraph::new()))];
+                d
+            };
+            let tmp = TempTestDir::new("wc-compare-pending-cell");
+            let path = tmp.path("revised.docx");
+            crate::io::save_path(&path, &doc(false)).unwrap();
+            let mut s = Session::new(doc(true));
+            s.run(command, &json!({"path": path.to_string_lossy()})).unwrap();
+            let case = format!("{command}, {change}, cell {at}, nested {nested}");
+            assert!(credited(&s.doc.body), "{case}: Alice's change is no longer hers");
+            if change == "insertion" {
+                s.run("review.rejectAll", &json!({})).unwrap();
+                assert!(!s.doc.plain_text(StoryRef::Body).contains("extra"), "{case}");
+            }
+        }
+    }
+}
+
 #[test]
 fn compare_with_a_revised_file_keeps_its_text_boxes_backed() {
     // Text boxes in both documents, the revised one from a file: every anchor in the result
