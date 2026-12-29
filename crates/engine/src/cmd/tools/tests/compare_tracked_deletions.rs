@@ -499,6 +499,88 @@ fn combine_preserves_base_pending_deletions_when_case_or_whitespace_ignored() {
 }
 
 #[test]
+fn combine_keeps_the_originals_pending_insertions() {
+    // "new " is Alice's pending insertion; in the last two cases also Bob's pending deletion.
+    let marked = |deleted: bool| {
+        let mut d = Document::from_text("Keep new text");
+        d.revisions.push(wordcraft_doc::Revision::new(RevisionKind::Insert, "Alice", "2026-10-15T09:30:00Z"));
+        d.revisions.push(wordcraft_doc::Revision::new(RevisionKind::Delete, "Bob", "2026-10-15T09:30:00Z"));
+        let p = d.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(0)).unwrap();
+        p.format(5, 9, &|c| (c.ins, c.del) = (Some(0), deleted.then_some(1))).unwrap();
+        d
+    };
+    // Equal paragraph, a word edited beside hers, and hers gone from the revised side.
+    for deleted in [false, true] {
+        for rev_text in ["Keep new text", "Keep new words", "Keep text"] {
+            let base = marked(deleted);
+            let (s, res) = combine_docs(&base, &Document::from_text(rev_text), "base-ins");
+            assert!(res["changes"].as_u64().unwrap() >= 1, "{rev_text}: {res}");
+            assert_all_revision_indices_valid(&s.doc);
+            let p = s.doc.body[0].as_para().unwrap();
+            let props = p.props_of_char(p.text.find("new ").unwrap());
+            assert_eq!(props.ins, Some(0), "{rev_text}: Alice's insertion stays hers");
+            assert!(p.props_of_char(0).ins.is_none(), "{rev_text}");
+            let kept = if deleted { rev_text.replace("new ", "") } else { rev_text.to_string() };
+            assert_eq!(accept_all_text(&s.doc, StoryRef::Body), kept, "deleted: {deleted}");
+            assert_eq!(reject_all_text(&s.doc, StoryRef::Body), "Keep text", "{rev_text}, deleted: {deleted}");
+
+            // Compare treats her insertion as accepted.
+            let (s, _) = compare_docs(&base, &Document::from_text(rev_text), "compare-base-ins");
+            assert!(s.doc.body[0].as_para().unwrap().runs.iter().all(|r| r.props.ins != Some(0)), "{rev_text}");
+        }
+    }
+}
+
+#[test]
+fn combine_keeps_pending_insertions_in_split_words_objects_marks_and_cells() {
+    let alice = |d: &mut Document| d.revisions.push(wordcraft_doc::Revision::new(RevisionKind::Insert, "Alice", "2026-10-15T09:30:00Z"));
+    let combine = |base: &Document, rev: &Document| {
+        let (s, _) = combine_docs(base, rev, "base-ins-paths");
+        assert_all_revision_indices_valid(&s.doc);
+        (accept_all_text(&s.doc, StoryRef::Body), reject_all_text(&s.doc, StoryRef::Body))
+    };
+    // Part of a word, beside an edit: the token has two runs.
+    let mut base = Document::from_text("Keep new text");
+    alice(&mut base);
+    base.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(0)).unwrap().format(6, 8, &|c| c.ins = Some(0)).unwrap();
+    assert_eq!(combine(&base, &Document::from_text("Keep new words")), ("Keep new words".into(), "Keep n text".into()));
+
+    // An object of hers that the revised side no longer has.
+    let mut base = Document::from_text("Keep text");
+    alice(&mut base);
+    let p = base.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(0)).unwrap();
+    let field = InlineObject::Field { instr: "QUOTE x".into(), result: "x".into(), locked: true, dirty: false, code: false, form: String::new() };
+    p.insert_object(4, field, &CharProps { ins: Some(0), ..Default::default() }).unwrap();
+    assert_eq!(combine(&base, &Document::from_text("Keep text")).1, "Keep text");
+
+    // Her paragraph break, between equal paragraphs and beside an edit.
+    let mut base = Document::from_text("One\nTwo");
+    alice(&mut base);
+    base.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(0)).unwrap().mark.ins = Some(0);
+    for rev_text in ["One\nTwo", "One more\nTwo"] {
+        assert_eq!(combine(&base, &Document::from_text(rev_text)), (rev_text.into(), "OneTwo".into()));
+    }
+
+    // A matched table cell.
+    let table = |mark: bool| {
+        let mut p = Paragraph::with_text("Keep new text", CharProps::default());
+        if mark {
+            p.format(5, 9, &|c| c.ins = Some(0)).unwrap();
+        }
+        let mut cell = wordcraft_doc::table::Cell::empty();
+        cell.blocks = vec![para_block(p)];
+        let row = wordcraft_doc::table::Row { cells: vec![cell], ..Default::default() };
+        let tbl = wordcraft_doc::table::Table { grid: vec![200.0], rows: vec![row], ..Default::default() };
+        let mut d = Document::new();
+        d.body = vec![Arc::new(Block::Table(tbl)), para_block(Paragraph::new())];
+        d
+    };
+    let mut base = table(true);
+    alice(&mut base);
+    assert_eq!(combine(&base, &table(false)), ("Keep new text\n".into(), "Keep text\n".into()));
+}
+
+#[test]
 fn combine_preserves_revised_pending_deletions_on_inserted_blocks() {
     let base = Document::from_text("North\nSouth");
 

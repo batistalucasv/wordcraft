@@ -1216,7 +1216,7 @@ fn diff_blocks(doc: &mut Document, old: &[Arc<Block>], new: &[Arc<Block>], ctx: 
                         // `revised.revisions` is not imported into `doc.revisions`, so source
                         // revision marks must be cleared before formatting comparison or output.
                         strip_para_revisions(&mut p, ctx.preserve_del);
-                        if ctx.preserve_del.is_some() && preserve_base_para_pending_deletions(pa, &mut p, ctx.opts) {
+                        if ctx.preserve_del.is_some() && preserve_base_para_pending_marks(pa, &mut p, ctx.opts, ctx.ins) {
                             ctx.changes = ctx.changes.saturating_add(1);
                         }
                         if ctx.opts.formatting && pa.text == p.text {
@@ -2163,7 +2163,7 @@ fn diff_matched_table(
                 && table_has_pending_deletions(ta)
                 && let Block::Table(t) = Arc::make_mut(&mut blk)
             {
-                let kept = preserve_base_table_pending_deletions(ta, t, ctx.opts);
+                let kept = preserve_base_table_pending_marks(ta, t, ctx.opts, ctx.ins);
                 ctx.changes = ctx.changes.saturating_add(kept);
             }
             out.push(blk);
@@ -2340,11 +2340,26 @@ fn base_runs_on_out_text(base: &Paragraph, out: &Paragraph, opts: &CompareOption
     Some(mapped)
 }
 
-/// Carries base-side pending deletion marks (`del`) onto `out` for runs (when `base.text` and
+/// Puts the original's pending marks from `base` onto `out`: its insertion, when that names one of
+/// the original's own revisions (below `revs`), and its deletion where `out` has none of its own.
+fn keep_base_marks(base: &CharProps, out: &mut CharProps, revs: u32) {
+    out.ins = out.ins.or(base.ins.filter(|&r| r < revs));
+    out.del = out.del.or(base.del);
+}
+
+/// [`keep_base_marks`] for a token of an edited paragraph under Combine. Only for inserted text:
+/// `word_diff` carries a deletion on its own itself.
+fn keep_base_ins(ctx: &DiffCtx<'_>, base: &CharProps, out: &mut CharProps) {
+    if ctx.preserve_del.is_some() && base.ins.is_some() {
+        keep_base_marks(base, out, ctx.ins);
+    }
+}
+
+/// Carries base-side pending marks (`ins`, `del`) onto `out` for runs (when `base.text` and
 /// `out.text` are equal, or equal under `opts.key` with the base run boundaries mapped onto
-/// `out.text`) and the paragraph mark wherever `out` has no deletion mark of its own, preserving
-/// the base revision index under `review.combine`.
-fn preserve_base_para_pending_deletions(base: &Paragraph, out: &mut Paragraph, opts: &CompareOptions) -> bool {
+/// `out.text`) and the paragraph mark, preserving the base revision index under `review.combine`
+/// ([`keep_base_marks`]).
+fn preserve_base_para_pending_marks(base: &Paragraph, out: &mut Paragraph, opts: &CompareOptions, revs: u32) -> bool {
     let mut changed = false;
     let mapped;
     let run_base = if base.text == out.text {
@@ -2355,19 +2370,17 @@ fn preserve_base_para_pending_deletions(base: &Paragraph, out: &mut Paragraph, o
     };
     if let Some(run_base) = run_base
         && let Some(runs) = map_overlapping_base_runs(run_base, out, |base_props, out_props| {
-            let del = base_props.del.filter(|_| out_props.del.is_none())?;
-            Some(CharProps { del: Some(del), ..out_props.clone() })
+            let mut props = out_props.clone();
+            keep_base_marks(base_props, &mut props, revs);
+            (props != *out_props).then_some(props)
         })
     {
         out.runs = runs;
         changed = true;
     }
-    if out.mark.del.is_none()
-        && let Some(del) = base.mark.del
-    {
-        out.mark.del = Some(del);
-        changed = true;
-    }
+    let had = (out.mark.ins, out.mark.del);
+    keep_base_marks(&base.mark, &mut out.mark, revs);
+    changed |= had != (out.mark.ins, out.mark.del);
     if changed {
         out.normalize();
         out.touch();
@@ -2551,9 +2564,11 @@ fn preserve_base_table_fmt_changes(base: &wordcraft_doc::table::Table, out: &mut
     }
 }
 
-/// Whether `p` carries a pending deletion mark on a run or its paragraph mark.
+/// Whether `p` carries a pending deletion, or insertion, mark on a run or its paragraph mark: what
+/// Combine carries over, here and through [`table_has_pending_deletions`].
 fn para_has_pending_deletions(p: &Paragraph) -> bool {
-    p.mark.del.is_some() || p.runs.iter().any(|r| r.props.del.is_some())
+    let pending = |c: &CharProps| c.ins.is_some() || c.del.is_some();
+    pending(&p.mark) || p.runs.iter().any(|r| pending(&r.props))
 }
 
 /// Whether `t` (or any nested table) holds a paragraph with a pending deletion mark.
@@ -2571,10 +2586,15 @@ fn table_has_pending_deletions(t: &wordcraft_doc::table::Table) -> bool {
     false
 }
 
-/// Carries base-side pending deletions onto a media-identical matched table `out` for every
+/// Carries base-side pending marks onto a media-identical matched table `out` for every
 /// paragraph pair in the same position (same shell, row and cell layout, and block count),
 /// returning how many paragraphs changed.
-fn preserve_base_table_pending_deletions(base: &wordcraft_doc::table::Table, out: &mut wordcraft_doc::table::Table, opts: &CompareOptions) -> usize {
+fn preserve_base_table_pending_marks(
+    base: &wordcraft_doc::table::Table,
+    out: &mut wordcraft_doc::table::Table,
+    opts: &CompareOptions,
+    revs: u32,
+) -> usize {
     let mut kept = 0usize;
     let mut stack = vec![(base, out)];
     while let Some((ta, tb)) = stack.pop() {
@@ -2593,7 +2613,7 @@ fn preserve_base_table_pending_deletions(base: &wordcraft_doc::table::Table, out
                     match (&**ba, &**bb) {
                         (Block::Para(pa), Block::Para(_)) if para_has_pending_deletions(pa) => {
                             if let Block::Para(pb) = Arc::make_mut(bb)
-                                && preserve_base_para_pending_deletions(pa, pb, opts)
+                                && preserve_base_para_pending_marks(pa, pb, opts, revs)
                             {
                                 kept = kept.saturating_add(1);
                             }
@@ -3800,7 +3820,7 @@ fn emit_same_multi(
         let a0 = map_b_to_a.get(b0).copied().unwrap_or(0);
         let src_a = advance_run(runs_a, &mut idx_a, &mut acc_a, a0, fallback);
         let old_props = strip_char_props(src_a);
-        let props = if plain_revised {
+        let mut props = if plain_revised {
             old_props
         } else {
             let src = advance_run(runs_b, &mut idx_b, &mut acc_b, b0, fallback_b);
@@ -3818,6 +3838,7 @@ fn emit_same_multi(
             }
             out_props
         };
+        keep_base_ins(ctx, src_a, &mut props);
         slices.push((slice, props));
     }
     for (s, props) in slices {
@@ -3984,6 +4005,7 @@ fn word_diff(doc: &mut Document, a: &Paragraph, b: &Paragraph, ctx: &mut DiffCtx
             ..b.mark.clone()
         }
     };
+    keep_base_ins(ctx, &a.mark, &mut p.mark);
     p.mark.fmt_change = fmt_prop_change(doc, ctx, a.mark.formatting(), &p.mark.formatting());
     // A section break both paragraphs carry stays, with the original's headers and footers (the
     // revised ids name another document's stories). Plain text can't carry breaks (#11097).
@@ -4026,7 +4048,7 @@ fn word_diff(doc: &mut Document, a: &Paragraph, b: &Paragraph, ctx: &mut DiffCtx
                 // formatting is kept instead.
                 let old_props = tok_props(ta.get(i), &fallback);
                 let base_del = tok_source_props(ta.get(i)).and_then(|c| c.del);
-                let props = if plain_revised {
+                let mut props = if plain_revised {
                     old_props
                 } else {
                     let mut p_b = tok_props(tb.get(j), &fallback_b);
@@ -4043,6 +4065,9 @@ fn word_diff(doc: &mut Document, a: &Paragraph, b: &Paragraph, ctx: &mut DiffCtx
                     }
                     out_props
                 };
+                if let Some(src) = tok_source_props(ta.get(i)) {
+                    keep_base_ins(ctx, src, &mut props);
+                }
                 put(&mut p, tb.get(j), &props);
             }
             i += 1;
@@ -4057,10 +4082,17 @@ fn word_diff(doc: &mut Document, a: &Paragraph, b: &Paragraph, ctx: &mut DiffCtx
             match op {
                 Op::Del => {
                     if let Some(Tok::Text { text, runs }) = ta.get(i) {
-                        emit_tok_runs(&mut p, text, runs, |props_a| CharProps { ins: None, del: Some(ctx.del), fmt_change: None, ..props_a.clone() });
+                        emit_tok_runs(&mut p, text, runs, |props_a| {
+                            let mut props = CharProps { ins: None, del: Some(ctx.del), fmt_change: None, ..props_a.clone() };
+                            keep_base_ins(ctx, props_a, &mut props);
+                            props
+                        });
                     } else {
-                        let props = tok_props(ta.get(i), &fallback);
-                        put(&mut p, ta.get(i), &CharProps { del: Some(ctx.del), ..props });
+                        let mut props = CharProps { del: Some(ctx.del), ..tok_props(ta.get(i), &fallback) };
+                        if let Some(src) = tok_source_props(ta.get(i)) {
+                            keep_base_ins(ctx, src, &mut props);
+                        }
+                        put(&mut p, ta.get(i), &props);
                     }
                     i += 1;
                 }
