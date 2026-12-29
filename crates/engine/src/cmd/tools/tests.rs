@@ -2102,6 +2102,90 @@ fn compare_tracks_a_toggled_check_box_and_reject_all_restores_it() {
 }
 
 #[test]
+fn compare_tracks_objects_changed_in_a_table_whose_text_is_unchanged() {
+    // A table matches by its text, so a text box or check box edited in a cell must still be
+    // tracked, not taken over from the revised file without a mark.
+    fn doc(boxed: Option<&str>, checked: bool, nested: bool) -> Document {
+        let mut t = wordcraft_doc::table::Table::new(1, 2, 200.0);
+        t.rows[0].cells[0].blocks = vec![para_block(Paragraph::with_text("Agree ", CharProps::default()))];
+        let mut d = Document::new();
+        d.body = vec![Arc::new(Block::Table(t)), para_block(Paragraph::new())];
+        let mut s = Session::new(d);
+        s.run("caret.docStart", &json!({})).unwrap();
+        if let Some(text) = boxed {
+            s.run("insert.textBox", &json!({"text": text})).unwrap();
+        } else {
+            let form =
+                format!(r#"<w:ffData><w:enabled/><w:checkBox><w:sizeAuto/><w:default w:val="{}"/></w:checkBox></w:ffData>"#, u8::from(checked));
+            let field = InlineObject::Field { instr: "FORMCHECKBOX".into(), result: String::new(), locked: false, dirty: false, code: false, form };
+            let cell = wordcraft_doc::Path(vec![0, 0, 0, 0]);
+            s.doc.para_mut(StoryRef::Body, &cell).unwrap().insert_object(0, field, &Default::default()).unwrap();
+        }
+        if nested {
+            let mut outer = wordcraft_doc::table::Table::new(1, 1, 300.0);
+            outer.rows[0].cells[0].blocks = vec![s.doc.body[0].clone(), para_block(Paragraph::new())];
+            s.doc.body[0] = Arc::new(Block::Table(outer));
+        }
+        s.doc
+    }
+    /// What the table refers to: each text box's text and each check box's form data.
+    fn objects(d: &Document, blocks: &[Arc<Block>]) -> Vec<String> {
+        let mut out = Vec::new();
+        for b in blocks {
+            match &**b {
+                Block::Para(p) => {
+                    for o in &p.objects {
+                        out.extend(
+                            o.text_boxes()
+                                .iter()
+                                .map(|id| d.parts[id].blocks.iter().filter_map(|b| b.as_para()).map(Paragraph::plain_text).collect()),
+                        );
+                        if let InlineObject::Field { form, .. } = o {
+                            out.push(form.clone());
+                        }
+                    }
+                }
+                Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| out.extend(objects(d, &c.blocks))),
+            }
+        }
+        out
+    }
+    let tmp = TempTestDir::new("wc-compare-tbl-objects");
+    let path = tmp.path("revised.docx");
+    let cases = [
+        ("text box", doc(Some("Total 10"), false, false), doc(Some("Total 99"), false, false)),
+        ("check box", doc(None, false, false), doc(None, true, false)),
+        ("nested table", doc(Some("Total 10"), false, true), doc(Some("Total 99"), false, true)),
+    ];
+    for (label, original, revised) in &cases {
+        crate::io::save_path(&path, revised).unwrap();
+        for command in ["review.compare", "review.combine"] {
+            for (then, want) in [("review.acceptAll", revised), ("review.rejectAll", original)] {
+                let mut s = Session::new(original.clone());
+                let r = s.run(command, &json!({"path": path.to_string_lossy()})).unwrap();
+                assert!(r["changes"].as_u64().unwrap() >= 1, "{label} {command}: {r}");
+                s.run(then, &json!({})).unwrap();
+                assert_eq!(objects(&s.doc, &s.doc.body), objects(want, &want.body), "{label} {command} {then}");
+            }
+        }
+        crate::io::save_path(&path, original).unwrap();
+        let r = Session::new(original.clone()).run("review.compare", &json!({"path": path.to_string_lossy()})).unwrap();
+        assert_eq!(r["changes"], 0, "{label}: identical objects");
+    }
+    // Changed column widths rule out the cell-by-cell comparison: the original is kept and
+    // the caller is told, rather than the new box taken over unmarked.
+    let original = &cases[0].1;
+    let mut widened = cases[0].2.clone();
+    let Block::Table(t) = Arc::make_mut(&mut widened.body[0]) else { panic!("a table") };
+    t.grid[0] += 20.0;
+    crate::io::save_path(&path, &widened).unwrap();
+    let mut s = Session::new(original.clone());
+    let r = s.run("review.compare", &json!({"path": path.to_string_lossy()})).unwrap();
+    assert!(r["notHonoured"].as_array().unwrap().iter().any(|v| v == "tables"), "{r}");
+    assert_eq!(objects(&s.doc, &s.doc.body), objects(original, &original.body));
+}
+
+#[test]
 fn compare_ignores_whether_a_field_shows_its_code() {
     // Shift+F9 is a view toggle that is never saved, so a field showing its code is the same
     // field as the revised file's copy: one unmarked field, whether or not the text around it
